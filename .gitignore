@@ -1,0 +1,25 @@
+# Saídas de build do .NET
+bin/
+obj/
+publish/
+artifacts/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+*.user
+*.suo
+*.rsuser
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Testes e cobertura
+TestResults/
+coverage*.xml
+
+# Diversos
+*.log
+*.tmp
+Thumbs.db
+desktop.ini
