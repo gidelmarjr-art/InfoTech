@@ -1,0 +1,304 @@
+# Monitor de Desempenho — Especificação do Projeto
+
+> Nome provisório. Versão 1.1 da especificação, 26/11/2026 (adiciona janela de personalização, arquitetura em dois processos e estratégia de leveza).
+> Este documento é lido por humanos e por agentes de IA (Claude, Codex). Mudanças de escopo ou de decisão devem ser registradas aqui.
+
+## 1. Visão
+
+Um widget flutuante para Windows 11, parecido com o widget "Desempenho" do Xbox Game Bar, que mostra uso e temperatura de **CPU**, **RAM** e **GPU** em tempo real. Deve ficar na tela onde a pessoa quiser, por cima de outros apps (inclusive sobre a barra de favoritos de um navegador), e consumir o mínimo possível de memória e processador.
+
+O app tem duas partes: o **widget** (sempre residente, minúsculo) e a **janela de personalização**, do tamanho de uma janela do Explorador de Arquivos do Windows (cerca de 960 × 610 px), onde o usuário escolhe o que é exibido e como. A janela de personalização roda em processo separado e só existe enquanto está aberta (decisão D-07).
+
+O projeto é de **uso pessoal e de portfólio** do autor.
+
+## 2. Objetivos e não-objetivos
+
+**Objetivos**
+- Mostrar CPU %, RAM %, GPU % e temperaturas de CPU e GPU.
+- Ser leve a ponto de ser esquecido: o monitor não pode ser o motivo de o computador ficar lento.
+- Ser instalável ou executável com um clique, sem exigir que o usuário instale nada além do próprio app.
+- Servir como projeto de portfólio e de aprendizado.
+
+**Não-objetivos (por enquanto)**
+- Histórico em disco, gráficos longos, relatórios.
+- Monitoramento remoto, rede, conta de usuário, sincronização.
+- Suporte a Windows 10, Linux ou macOS.
+- Overlay dentro de jogos em tela cheia exclusiva (limitação do sistema; em tela cheia sem borda funciona).
+
+## 3. Requisitos funcionais
+
+| ID | Requisito |
+|---|---|
+| RF-01 | Exibir uso de CPU, RAM e GPU em porcentagem. |
+| RF-02 | Exibir temperatura de CPU e GPU em °C quando disponível; mostrar `—` quando não houver leitura. |
+| RF-03 | Janela sem borda, sempre no topo, arrastável com o mouse. |
+| RF-04 | Salvar e restaurar a posição da janela. Se o monitor salvo não existir mais, abrir no canto do monitor principal. |
+| RF-05 | Modo "travado" (click-through): o mouse atravessa a janela. |
+| RF-06 | Ícone na bandeja do sistema com menu: mostrar/ocultar, travar posição, escolher métricas, iniciar com o Windows, reiniciar como administrador, sair. |
+| RF-07 | Escolher quais métricas aparecem (por exemplo, só CPU e RAM). |
+| RF-08 | Opção de iniciar com o Windows. |
+| RF-09 | Permitir uma única instância do app aberta ao mesmo tempo. |
+| RF-10 | Mudar de cor por limiar (por exemplo, valor alto em destaque). Fase de polimento. |
+| RF-11 | Janela de personalização (≈ 960 × 610 px) aberta pelo menu da bandeja, com menu lateral à esquerda e área de conteúdo com cartões e interruptores, no estilo das Configurações do Windows 11. |
+| RF-12 | Seções da janela: **Início** (prévia ao vivo do widget e visão geral), **Métricas**, **Aparência**, **Comportamento** e **Sobre**. |
+| RF-13 | Em **Métricas**: escolher quais métricas aparecem (CPU %, temperatura da CPU, RAM em % ou GB, GPU %, temperatura da GPU) e a ordem delas. |
+| RF-14 | Em **Aparência**: layout horizontal ou vertical, tema, cor de destaque, opacidade e tamanho do texto. |
+| RF-15 | Em **Comportamento**: travar posição, iniciar com o Windows, intervalo de atualização, unidade de temperatura (°C ou °F) e limites de alerta (por exemplo, mudar de cor acima de 80 °C). |
+| RF-16 | As mudanças feitas na janela aparecem no widget em tempo real (o painel grava o `settings.json` e o widget recarrega). |
+| RF-17 | O menu da bandeja tem o item "Configurar", que abre a janela de personalização em um processo separado. |
+
+## 4. Requisitos não funcionais
+
+Os valores abaixo são **metas de projeto**, a serem medidas (seção 14), não garantias.
+
+| ID | Meta |
+|---|---|
+| RNF-01 | Memória (working set) em repouso: abaixo de 40 MB. |
+| RNF-02 | Uso médio de CPU do próprio app: abaixo de 1%. |
+| RNF-03 | Intervalo de atualização padrão: 1 segundo. |
+| RNF-04 | Abrir em menos de 1 segundo. |
+| RNF-05 | Estável por 24 horas sem aumento contínuo de memória. |
+| RNF-06 | Sem acesso à rede e sem telemetria. |
+| RNF-07 | Nítido em qualquer escala de tela (DPI per-monitor). |
+| RNF-08 | A janela de personalização não pode aumentar a memória do processo do widget: ela roda em outro processo, que encerra ao fechar a janela. |
+| RNF-09 | Com temperatura e GPU desligadas nas configurações, a LibreHardwareMonitorLib não é carregada no processo do widget. |
+| RNF-10 | Alvo de memória do widget **sem** a LHM carregada: 20 a 40 MB; com temperaturas ligadas, um pouco mais. São estimativas a validar na Fase 1, não medições. |
+
+## 5. Decisões técnicas
+
+| ID | Decisão | Motivo | Alternativas descartadas |
+|---|---|---|---|
+| D-01 | C# com .NET | Biblioteca de sensores nativa do ecossistema e app leve | Python (interpretador embutido), Electron (centenas de MB) |
+| D-02 | Windows Forms | Mais leve que WPF; cantos arredondados no Win11 via DWM | WPF (mais RAM), Tauri (WebView2 pesa mais) |
+| D-03 | `LibreHardwareMonitorLib` para temperaturas, **carregada só sob demanda** | Lê sensores de CPU e GPU sem depender de programa externo; é a parte mais pesada, então só entra na memória se o usuário ligar temperatura/GPU | Ler WMI (temperatura quase sempre indisponível); carregar sempre |
+| D-04 | Uso de CPU e RAM por chamadas nativas (`GetSystemTimes`, `GlobalMemoryStatusEx`) | Custo mínimo e não exige administrador | Ler tudo pela LHM (mais pesado) |
+| D-05 | App abre **sem** administrador; temperatura de CPU só com elevação opcional | Evita o aviso do Windows a cada abertura e permite iniciar com o Windows sem atrito | `requireAdministrator` no manifest |
+| D-06 | Configuração em JSON em `%APPDATA%` | Simples, legível, sem dependências | Registro do Windows |
+| D-07 | **Janela de personalização em processo separado**: o mesmo `.exe` abre com `--settings` e encerra ao fechar a janela | O .NET não devolve ao Windows toda a memória de uma janela fechada dentro do mesmo processo; encerrar o processo devolve tudo. O widget fica só com widget e bandeja | Criar/destruir a janela dentro do processo do widget |
+| D-08 | Comunicação widget ↔ painel somente via `settings.json` + `FileSystemWatcher` | Custo quase nulo, sem IPC, sem servidor local | Pipes nomeados, sockets, memória compartilhada |
+| D-09 | **Teste de runtime na Fase 1**: esqueleto nas duas versões, .NET moderno (8+, arquivo único) e .NET Framework 4.8 (já vem no Windows 11), e escolher a de menor memória privada | Framework 4.8 gera `.exe` bem menor e costuma usar um pouco menos memória; falta confirmar se a LibreHardwareMonitorLib tem versão compatível | Decidir por palpite |
+| D-10 | Widget desenhado direto no formulário (GDI+), redesenhando só quando um valor muda; um único timer de 1 s fora da thread da UI | Menos objetos e menos trabalho por segundo do que uma pilha de `Label` e painéis | Vários controles; animações |
+| D-11 | Ajustes de runtime no `.csproj`: GC não concorrente e `InvariantGlobalization=true` | Evita uma thread extra de coleta e o carregamento de dados de cultura (números formatados manualmente) | Configurações padrão |
+| D-12 | `EmptyWorkingSet` fica como **último recurso**, só depois de medir sem ele | O efeito é em parte cosmético: o Windows manda páginas ao disco e elas voltam sob demanda | Usar desde o início |
+
+> Pontos que **precisam ser validados na prática** antes de dar como certos: (a) se `GetSystemTimes` fica próximo o suficiente do número do Gerenciador de Tarefas, que usa outro cálculo; (b) quais sensores de GPU a LHM entrega no notebook do usuário (principalmente GPU integrada); (c) se o uso de GPU pelos contadores "GPU Engine" do Windows é leve o bastante para dispensar a LHM quando só o GPU % estiver ligado (decisão D-03 depende disso); (d) o resultado do teste de runtime da D-09.
+
+## 6. Arquitetura
+
+```
+PROCESSO 1 — modo widget (sempre residente)
+┌───────────────┐    snapshot     ┌──────────────┐
+│ SensorService │ ──────────────► │ OverlayForm  │
+│ (thread de    │   a cada 1 s    │ (UI, desenha │
+│  fundo)       │                 │  os valores) │
+└──────┬────────┘                 └──────▲───────┘
+       │ usa                             │ controla
+┌──────▼─────────────┐            ┌──────┴───────┐
+│ CPU/RAM nativo     │            │TrayController│── "Configurar" ──┐
+│ LHM (só sob        │            │ (menu, ações)│                  │
+│  demanda: temp/GPU)│            └──────┬───────┘                  │
+└────────────────────┘                   │ lê (FileSystemWatcher)   │
+                                  ┌──────▼───────┐                  │
+                                  │settings.json │◄───── grava ─────┤
+                                  └──────────────┘                  │
+                                                                    │
+PROCESSO 2 — modo --settings (só existe enquanto está aberto)       │
+                                  ┌──────────────────────────┐      │
+                                  │ SettingsWindow (~960×610)│◄─────┘
+                                  │ menu lateral + cartões   │  Process.Start(--settings)
+                                  └──────────────────────────┘
+```
+
+**Componentes**
+- `Program`: lê os argumentos. Sem argumentos, sobe o widget; com `--settings`, sobe só a janela de personalização.
+- `SettingsWindow`: janela de personalização (RF-11 a RF-17). Contém a prévia ao vivo na seção Início, que desenha um widget de exemplo com os valores atuais. Grava o `settings.json` a cada mudança e nada mais. Garante instância única (se já estiver aberta, traz a janela para frente).
+- `SensorService`: roda em thread de fundo com um timer de 1 s. Produz um `SensorSnapshot` imutável (CPU %, RAM %, RAM usada em GB, GPU %, temperaturas nulas quando indisponíveis) e dispara um evento. Pausa quando a janela está oculta. **Só cria o `Computer` da LHM quando uma métrica que dependa dela estiver ligada**, e o descarta (`Dispose`) quando for desligada.
+- `OverlayForm`: recebe o snapshot, atualiza o texto e chama `Invalidate()`. Desenha com GDI+ usando fontes e pincéis criados uma única vez.
+- `TrayController`: ícone da bandeja e menu de contexto.
+- `AppSettings`: classe simples serializada com `System.Text.Json`. No modo widget, um `FileSystemWatcher` observa o arquivo (com pequeno atraso para juntar gravações seguidas) e recarrega as configurações.
+- `NativeMethods`: declarações P/Invoke (`GetSystemTimes`, `GlobalMemoryStatusEx`, estilos de janela, DWM).
+
+## 7. Fontes de dados por métrica
+
+| Métrica | Fonte | Precisa de administrador? |
+|---|---|---|
+| CPU % | `GetSystemTimes` (diferença entre leituras) | Não |
+| RAM % e GB usados | `GlobalMemoryStatusEx` | Não |
+| GPU % | A definir na Fase 2: contadores "GPU Engine" do Windows (não carregam a LHM) ou sensor de carga da LHM como fallback | Não, em geral |
+| Temperatura GPU | LHM (sob demanda) | Em geral não |
+| Temperatura CPU | LHM (sob demanda; acesso ao hardware por driver) | **Sim** |
+
+A LHM só é carregada se o usuário ligar temperatura (ou se o GPU % precisar dela). Veja RNF-09.
+
+Regra: se uma leitura falhar ou não existir, o campo mostra `—`. Nunca exibir zero no lugar de "sem dado".
+
+## 8. Interface
+
+**Layout inicial (horizontal, como no Game Bar)**
+
+```
+┌──────────────────────────────────────────┐
+│  CPU 23% 54°   GPU 14% 48°   RAM 57%     │
+└──────────────────────────────────────────┘
+```
+
+- Fundo escuro semitransparente, cantos arredondados (Windows 11), fonte do sistema (Segoe UI), tamanho legível.
+- Modo compacto (só porcentagens) e modo completo (com temperaturas).
+- Tamanho ajustado ao conteúdo; sem barra de título.
+- Layout horizontal ou vertical, escolhido na janela de personalização.
+
+**Janela de personalização** (referência de tamanho: a janela do Explorador de Arquivos do Windows 11, cerca de 960 × 610 px)
+
+```
+┌───────────────────────────────────────────────────────────┐
+│ Configurações                                      _  □  X │
+├──────────────┬────────────────────────────────────────────┤
+│ ▸ Início     │   Prévia ao vivo                            │
+│   Métricas   │   ┌───────────────────────────────┐        │
+│   Aparência  │   │ CPU 23%   GPU 14%   RAM 57%   │        │
+│   Comporta-  │   └───────────────────────────────┘        │
+│   mento      │                                             │
+│   Sobre      │   Visão geral · cartões e interruptores     │
+└──────────────┴────────────────────────────────────────────┘
+```
+
+- Menu lateral à esquerda (como o painel de navegação do Explorador) e conteúdo à direita em cartões, no estilo das Configurações do Windows 11.
+- Mudanças são gravadas na hora e o widget as aplica em tempo real; não há botão "Salvar".
+- Mesma regra de leveza do widget: controles nativos do Windows Forms, sem biblioteca visual de terceiros e sem WebView.
+
+**Comportamento da janela**
+- `TopMost = true`, `FormBorderStyle = None`, `ShowInTaskbar = false`.
+- Estilo `WS_EX_TOOLWINDOW` para não aparecer no Alt+Tab.
+- Arrastar clicando em qualquer ponto da janela (quando não travada).
+- Modo travado: `WS_EX_TRANSPARENT | WS_EX_LAYERED`. A saída do modo é pelo menu da bandeja.
+- Posição salva ao soltar o mouse e ao fechar.
+
+## 9. Configurações (`settings.json`)
+
+```json
+{
+  "windowX": 100,
+  "windowY": 100,
+  "locked": false,
+  "opacity": 0.85,
+  "layout": "horizontal",
+  "theme": "dark",
+  "accentColor": "#4CC2FF",
+  "fontScale": 1.0,
+  "metrics": [
+    { "id": "cpuUsage", "enabled": true },
+    { "id": "cpuTemp",  "enabled": true },
+    { "id": "gpuUsage", "enabled": true },
+    { "id": "gpuTemp",  "enabled": true },
+    { "id": "ramUsage", "enabled": true, "unit": "percent" }
+  ],
+  "temperatureUnit": "C",
+  "alerts": { "tempWarnC": 80 },
+  "compact": false,
+  "startWithWindows": false,
+  "updateIntervalMs": 1000
+}
+```
+
+A **ordem** do array `metrics` é a ordem exibida no widget. O widget só carrega a LHM se algum item de temperatura (ou, se for o caso, de GPU) estiver com `enabled: true`.
+
+Se o arquivo não existir ou estiver corrompido, usar os valores padrão sem travar o app. Gravar sempre de forma segura (escrever em arquivo temporário e substituir), porque o widget pode estar lendo ao mesmo tempo que o painel grava.
+
+## 10. Permissões e administrador
+
+- O app abre normalmente, **sem** elevação.
+- Sem administrador: CPU %, RAM % e GPU % funcionam; temperatura de CPU mostra `—`.
+- Item de menu "Reiniciar como administrador" relança o app com elevação (`runas`) para liberar a temperatura de CPU.
+- **Iniciar com o Windows com administrador** não funciona pela chave `Run` do registro sem pedir confirmação a cada boot. Para isso, a opção correta é criar uma **tarefa agendada** com privilégio mais alto (`schtasks /RL HIGHEST`). Tratar na Fase 6.
+- O driver de acesso ao hardware usado pela LHM pode ser sinalizado por antivírus. Documentar isso no README final.
+
+## 11. Empacotamento e distribuição
+
+- Publicar como arquivo único autocontido:
+  `dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true`
+- Opções para reduzir tamanho: compressão do single-file (`-p:EnableCompressionInSingleFile=true`). O *trimming* pode não ser suportado de forma estável com Windows Forms; testar antes de adotar.
+- Ícone próprio (`.ico`) e metadados de versão.
+- Instalador opcional (Inno Setup ou MSIX) na última fase.
+- Sem assinatura de código no início; o SmartScreen pode alertar na primeira execução.
+
+## 12. Roadmap por fases
+
+Cada fase só termina quando todos os critérios de aceite forem atendidos.
+
+**Fase 0 — Preparação**
+- Criar repositório, solução, `.gitignore` do .NET, `AGENTS.md`, `CLAUDE.md`, `docs/`.
+- Aceite: `dotnet build` passa em um projeto vazio.
+
+**Fase 1 — Esqueleto da janela e teste de runtime**
+- Janela sem borda, sempre no topo, arrastável, mostrando CPU % e RAM % por chamadas nativas, desenhada direto no formulário.
+- Aplicar as configurações de runtime da D-11 no `.csproj`.
+- Fazer o esqueleto em **.NET moderno (arquivo único)** e em **.NET Framework 4.8** e comparar a memória privada de cada um no Gerenciador de Tarefas (D-09). Registrar os números em `docs/PROGRESSO.md` e decidir.
+- Aceite: valores atualizam a cada 1 s; a janela pode ser arrastada; fecha sem erro; números do teste de runtime registrados.
+
+**Fase 2 — GPU**
+- Adicionar uso de GPU, testando primeiro os contadores "GPU Engine" (sem LHM) e usando a LHM como fallback.
+- Aceite: valor próximo ao do Gerenciador de Tarefas; se não houver GPU legível, mostra `—`; registrar se a LHM foi necessária.
+
+**Fase 3 — Temperaturas**
+- Integrar a LHM **sob demanda** para temperatura de CPU e GPU (só habilitando CPU, GPU e memória); item "Reiniciar como administrador".
+- Aceite: com administrador, mostra temperaturas; sem administrador, mostra `—` sem erros; com temperatura desligada, a LHM não é carregada (conferir pela memória do processo).
+
+**Fase 4 — Bandeja, configuração e janela de personalização**
+- Ícone na bandeja, menu, modo travado, salvar posição, instância única, `settings.json` com `FileSystemWatcher`.
+- Modo `--settings` com a janela de personalização (≈ 960 × 610 px): menu lateral, seções Início, Métricas, Aparência, Comportamento e Sobre, prévia ao vivo.
+- Aceite: fechar e reabrir mantém posição e escolhas; modo travado deixa o mouse atravessar; mudar uma opção na janela atualiza o widget em tempo real; ao fechar a janela, o processo `--settings` desaparece do Gerenciador de Tarefas e a memória do widget não aumenta.
+
+**Fase 5 — Polimento visual**
+- Cantos arredondados do Windows 11, opacidade, DPI per-monitor, cores por limiar, modo compacto, layout vertical, tema e cor de destaque.
+- Aceite: visual nítido em duas escalas de tela diferentes.
+
+**Fase 6 — Empacotamento**
+- Publish em arquivo único, ícone, iniciar com o Windows (inclusive com administrador via tarefa agendada), README.
+- Aceite: `.exe` roda em um Windows 11 limpo, sem instalar .NET.
+
+**Fase 7 — Ideias futuras (fora do escopo atual)**
+- Mini gráfico (sparkline), disco e rede, alertas de temperatura, perfis por monitor.
+
+## 13. Riscos e mitigação
+
+| Risco | Mitigação |
+|---|---|
+| Temperatura de CPU indisponível em alguns notebooks | Mostrar `—` e documentar a limitação |
+| Antivírus sinalizar o driver de hardware | Avisar no README; código aberto |
+| GPU integrada sem sensor de carga na LHM | Fallback pelos contadores "GPU Engine" |
+| Consumo de memória crescer com o tempo | Teste de 24 h (RNF-05); revisar alocações no laço de atualização |
+| LibreHardwareMonitorLib não ter versão compatível com .NET Framework 4.8 | O teste da D-09 decide; se não houver, ficar no .NET moderno |
+| Painel gravar o `settings.json` enquanto o widget lê | Gravação segura (arquivo temporário + substituição) e pequeno atraso antes de recarregar |
+| Abrir a janela de personalização duas vezes | Instância única do modo `--settings` |
+| Estimativas de memória (20 a 40 MB) não se confirmarem | Medir na Fase 1 e ajustar as metas com base no número real |
+| Dois agentes editarem o mesmo arquivo | Branches e worktrees separados (seção 14) |
+| Janela em monitor desconectado | Validar posição salva ao abrir |
+
+## 14. Testes, medição e trabalho com dois agentes
+
+**Como medir memória e CPU**
+- Gerenciador de Tarefas → aba Detalhes → colunas "Conjunto de trabalho (memória)" e **"Memória (conjunto de trabalho privado)"** do processo. Use a segunda como referência principal de comparação.
+- Medir em três situações e anotar em `docs/PROGRESSO.md`: (1) widget só com CPU e RAM; (2) widget com temperaturas ligadas (LHM carregada); (3) janela de personalização aberta e depois fechada.
+- Deixar aberto por 24 h e comparar o valor inicial com o final.
+- Comparar o uso de CPU do app com o monitor ligado e desligado.
+
+**Como usar Claude e Codex ao mesmo tempo com segurança**
+
+```powershell
+# dentro da pasta do repositório (main limpa)
+git worktree add ../MonitorDesempenho-claude -b claude/fase-1
+git worktree add ../MonitorDesempenho-codex  -b codex/fase-1-testes
+```
+
+- Abra o Claude Code na pasta `MonitorDesempenho-claude` e o Codex na `MonitorDesempenho-codex`. Cada um enxerga a sua própria cópia dos arquivos, então não sobrescrevem um ao outro.
+- Dê a cada agente uma tarefa **diferente** e de arquivos diferentes (por exemplo: um faz `Sensors/`, outro faz `OverlayForm.cs`).
+- Ao terminar, faça merge de cada branch na `main`, uma por vez, e rode o build.
+- Para remover depois: `git worktree remove ../MonitorDesempenho-claude`.
+
+## 15. Pontos em aberto
+
+- Qual é a GPU do notebook (NVIDIA, AMD, Intel integrada ou duas)? Define o fallback de GPU.
+- Layout padrão: horizontal (como o Game Bar) ou vertical? (A janela de personalização permitirá os dois.)
+- **Nome definitivo do projeto** (uso pessoal e portfólio). Candidatos sugeridos: **Pulso** ("os sinais vitais do seu PC"), Pluma, Vitals, Leve, Hertz. Antes de decidir, conferir se o nome já existe no GitHub e na Microsoft Store (não verificado). Quando for escolhido, atualizar título, namespace, pasta `%APPDATA%`, `AGENTS.md`, `CLAUDE.md` e `PROGRESSO.md`.
+- Distribuir só o `.exe` ou também um instalador?
+- Resultado do teste de runtime da Fase 1 (.NET moderno x .NET Framework 4.8), decisão D-09.
