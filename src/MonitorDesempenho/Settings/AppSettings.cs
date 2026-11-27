@@ -1,0 +1,78 @@
+using System.Collections.Generic;
+
+namespace MonitorDesempenho.Settings;
+
+/// <summary>
+/// Configurações gravadas em <c>%APPDATA%\MonitorDesempenho\settings.json</c>
+/// (esquema em docs/PROJETO.md, seção 9). Nomes em camelCase no JSON.
+/// </summary>
+internal sealed class AppSettings
+{
+    public const int MinUpdateIntervalMs = 1000;
+
+    /// <summary>Posição salva do widget. Nulo = ainda não posicionado (abre no canto do monitor principal).</summary>
+    public int? WindowX { get; set; }
+
+    public int? WindowY { get; set; }
+
+    /// <summary>Modo travado (click-through): o mouse atravessa o widget.</summary>
+    public bool Locked { get; set; }
+
+    public double Opacity { get; set; } = 0.85;
+
+    public string Layout { get; set; } = "horizontal";
+
+    public string Theme { get; set; } = "dark";
+
+    public string AccentColor { get; set; } = "#4CC2FF";
+
+    public double FontScale { get; set; } = 1.0;
+
+    /// <summary>A ordem da lista é a ordem exibida no widget.</summary>
+    public List<MetricSetting> Metrics { get; set; } = CreateDefaultMetrics();
+
+    public string TemperatureUnit { get; set; } = "C";
+
+    public AlertSettings Alerts { get; set; } = new();
+
+    public bool Compact { get; set; }
+
+    public bool StartWithWindows { get; set; }
+
+    public int UpdateIntervalMs { get; set; } = MinUpdateIntervalMs;
+
+    public static List<MetricSetting> CreateDefaultMetrics() =>
+    [
+        new MetricSetting(MetricIds.CpuUsage),
+        new MetricSetting(MetricIds.CpuTemp),
+        new MetricSetting(MetricIds.GpuUsage),
+        new MetricSetting(MetricIds.GpuTemp),
+        new MetricSetting(MetricIds.RamUsage) { Unit = MetricSetting.UnitPercent },
+    ];
+
+    /// <summary>Corrige valores ausentes ou fora do intervalo vindos de um JSON editado à mão.</summary>
+    public void Normalize()
+    {
+        if (UpdateIntervalMs < MinUpdateIntervalMs)
+        {
+            UpdateIntervalMs = MinUpdateIntervalMs;
+        }
+
+        if (Opacity is < 0.2 or > 1.0)
+        {
+            Opacity = 0.85;
+        }
+
+        if (FontScale is < 0.5 or > 3.0)
+        {
+            FontScale = 1.0;
+        }
+
+        Metrics ??= CreateDefaultMetrics();
+        Alerts ??= new AlertSettings();
+        Layout ??= "horizontal";
+        Theme ??= "dark";
+        AccentColor ??= "#4CC2FF";
+        TemperatureUnit ??= "C";
+    }
+}
