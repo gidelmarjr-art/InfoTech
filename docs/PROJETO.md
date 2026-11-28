@@ -76,12 +76,12 @@ Os valores abaixo são **metas de projeto**, a serem medidas (seção 14), não 
 | D-06 | Configuração em JSON em `%APPDATA%` | Simples, legível, sem dependências | Registro do Windows |
 | D-07 | **Janela de personalização em processo separado**: o mesmo `.exe` abre com `--settings` e encerra ao fechar a janela | O .NET não devolve ao Windows toda a memória de uma janela fechada dentro do mesmo processo; encerrar o processo devolve tudo. O widget fica só com widget e bandeja | Criar/destruir a janela dentro do processo do widget |
 | D-08 | Comunicação widget ↔ painel somente via `settings.json` + `FileSystemWatcher` | Custo quase nulo, sem IPC, sem servidor local | Pipes nomeados, sockets, memória compartilhada |
-| D-09 | **Teste de runtime na Fase 1**: esqueleto nas duas versões, .NET moderno (8+, arquivo único) e .NET Framework 4.8 (já vem no Windows 11), e escolher a de menor memória privada | Framework 4.8 gera `.exe` bem menor e costuma usar um pouco menos memória; falta confirmar se a LibreHardwareMonitorLib tem versão compatível | Decidir por palpite |
+| D-09 | **Runtime: .NET 10** (decidido pelo usuário em 28/11/2026, após medir o mesmo esqueleto nos dois runtimes com `tools/RuntimeTest`) | O 4.8 gastou ~4 MB a menos no esqueleto (5,4 x 9,3 MB) e teria pacote bem menor, mas a diferença é ~10% do total do app (~38 MB) e migrar exigiria reescrever partes que usam APIs modernas e perderia o modo escuro dos controles nativos. Aceito: .exe autocontido de ~107 MB (zip de ~44 MB) | .NET Framework 4.8; decidir por palpite |
 | D-10 | Widget desenhado direto no formulário (GDI+), redesenhando só quando um valor muda; um único timer de 1 s fora da thread da UI | Menos objetos e menos trabalho por segundo do que uma pilha de `Label` e painéis | Vários controles; animações |
 | D-11 | Ajustes de runtime no `.csproj`: GC não concorrente e `InvariantGlobalization=true` | Evita uma thread extra de coleta e o carregamento de dados de cultura (números formatados manualmente) | Configurações padrão |
 | D-12 | `EmptyWorkingSet` fica como **último recurso**, só depois de medir sem ele | O efeito é em parte cosmético: o Windows manda páginas ao disco e elas voltam sob demanda | Usar desde o início |
 
-> Pontos que **precisam ser validados na prática** antes de dar como certos: (a) se `GetSystemTimes` fica próximo o suficiente do número do Gerenciador de Tarefas, que usa outro cálculo; (b) quais sensores de GPU a LHM entrega no notebook do usuário (principalmente GPU integrada); (c) se o uso de GPU pelos contadores "GPU Engine" do Windows é leve o bastante para dispensar a LHM quando só o GPU % estiver ligado (decisão D-03 depende disso); (d) o resultado do teste de runtime da D-09.
+> Pontos que **precisam ser validados na prática** antes de dar como certos: (a) se `GetSystemTimes` fica próximo o suficiente do número do Gerenciador de Tarefas, que usa outro cálculo; (b) quais sensores de GPU a LHM entrega no notebook do usuário (principalmente GPU integrada); (c) se o uso de GPU pelos contadores "GPU Engine" do Windows é leve o bastante para dispensar a LHM quando só o GPU % estiver ligado (decisão D-03 depende disso); (d) ~~o resultado do teste de runtime da D-09~~ (feito em 28/11/2026: .NET 10).
 
 ## 6. Arquitetura
 
@@ -303,4 +303,4 @@ git worktree add ../InfoTech-codex  -b codex/fase-1-testes
 - Layout padrão: horizontal (como o Game Bar) ou vertical? (A janela de personalização permitirá os dois.)
 - ~~Nome definitivo do projeto~~ — decidido em 28/11/2026: **InfoTech**. Namespace, executável (`InfoTech.exe`), pasta `%APPDATA%\InfoTech` e documentos atualizados; configurações e "iniciar com o Windows" do nome antigo são migrados automaticamente.
 - Distribuir só o `.exe` ou também um instalador?
-- Resultado do teste de runtime da Fase 1 (.NET moderno x .NET Framework 4.8), decisão D-09.
+- ~~Resultado do teste de runtime da Fase 1~~ — decidido em 28/11/2026: .NET 10 (D-09).

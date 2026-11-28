@@ -31,7 +31,7 @@ A comunicação é só pelo `settings.json`: o painel grava, o widget percebe a 
 ## Stack
 
 - Linguagem: C#
-- Runtime: .NET (LTS mais recente; alvo `net8.0-windows` ou superior). **Em aberto:** comparar com .NET Framework 4.8 na Fase 1 (veja `docs/PROJETO.md`, seção 5 e decisão D-09)
+- Runtime: **.NET 10** (`net10.0-windows`, LTS). Decidido pelo usuário em 28/11/2026 após a medição da D-09: o .NET Framework 4.8 foi comparado e descartado (veja `docs/PROJETO.md`, seção 5)
 - Interface: Windows Forms (escolhido por ser mais leve que WPF); o widget desenha direto no formulário (GDI+), sem pilha de controles
 - Sensores: APIs nativas do Windows (P/Invoke) para CPU % e RAM %; `LibreHardwareMonitorLib` (NuGet) **somente sob demanda**, para temperaturas e, se necessário, GPU
 - Configuração: JSON em `%APPDATA%\InfoTech\settings.json`
@@ -129,7 +129,7 @@ O usuário usa **Claude e Codex em paralelo** neste repositório. Para não have
 
 ## O que NÃO fazer
 
-- Não migrar para Electron, Tauri, WPF ou outra stack sem o usuário pedir. A escolha de stack é uma decisão registrada. A única comparação prevista é .NET moderno x .NET Framework 4.8 na Fase 1, feita por medição (decisão D-09).
+- Não migrar para Electron, Tauri, WPF ou outra stack sem o usuário pedir. A escolha de stack é uma decisão registrada. A comparação .NET moderno x .NET Framework 4.8 já foi feita e decidida (D-09: .NET 10); não reabra sem o usuário pedir.
 - Não embutir a janela de personalização no processo do widget.
 - Não iniciar a LibreHardwareMonitor se nenhuma métrica que dependa dela estiver ligada.
 - Não adicionar gráficos, histórico em disco, conta de usuário, sincronização ou qualquer recurso fora do escopo de `docs/PROJETO.md`.
