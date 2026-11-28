@@ -1,111 +1,172 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using MonitorDesempenho.Native;
+using MonitorDesempenho.Ui;
 
 namespace MonitorDesempenho.SettingsWindow;
 
 /// <summary>
 /// Janela de personalização (≈ 960 × 610 px, RF-11). Só existe no modo <c>--settings</c>, em processo
-/// separado do widget (decisão D-07). Esqueleto da Fase 1: menu lateral e área de conteúdo.
-/// Fase 4: cartões e interruptores de cada seção, prévia ao vivo e gravação no settings.json.
+/// separado do widget (decisão D-07): menu lateral à esquerda e seções em cartões à direita, no estilo
+/// das Configurações do Windows 11. As páginas são criadas só quando abertas pela primeira vez.
 /// </summary>
 internal sealed class SettingsForm : Form
 {
-    private static readonly string[] SectionNames = ["Início", "Métricas", "Aparência", "Comportamento", "Sobre"];
+    public const string WindowTitle = "Configurações — Monitor de Desempenho";
 
-    private static readonly Color SidebarColor = Color.FromArgb(243, 243, 243);
-    private static readonly Color ContentColor = Color.FromArgb(249, 249, 249);
-    private static readonly Color SelectedColor = Color.FromArgb(228, 228, 228);
+    public const int HomeSection = 0;
+    public const int MetricsSection = 1;
+    public const int AppearanceSection = 2;
+    public const int BehaviorSection = 3;
+    public const int AboutSection = 4;
 
-    private readonly Label _titleLabel;
-    private readonly Label _bodyLabel;
-    private readonly Button[] _sectionButtons;
+    private static readonly (string Glyph, string Name)[] Sections =
+    [
+        (FluentIcons.Home, "Início"),
+        (FluentIcons.Chart, "Métricas"),
+        (FluentIcons.Color, "Aparência"),
+        (FluentIcons.Settings, "Comportamento"),
+        (FluentIcons.Info, "Sobre"),
+    ];
 
-    public SettingsForm()
+    private readonly SettingsSession _session = new();
+    private readonly NavItem[] _navItems;
+    private readonly SettingsPage?[] _pages = new SettingsPage?[Sections.Length];
+    private readonly Panel _content;
+    private int _current = -1;
+
+    /// <summary>Verdadeiro quando a janela fechou só para reabrir com outro tema.</summary>
+    public bool RestartRequested { get; private set; }
+
+    public int CurrentSection => _current;
+
+    public SettingsForm(int initialSection = HomeSection)
     {
-        Text = "Configurações — Monitor de Desempenho";
+        Text = WindowTitle;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96f, 96f);
         ClientSize = new Size(960, 610);
-        MinimumSize = new Size(640, 420);
+        MinimumSize = new Size(720, 460);
         StartPosition = FormStartPosition.CenterScreen;
-        Font = new Font("Segoe UI", 9.75f);
-        BackColor = ContentColor;
+        Font = SettingsTheme.Body;
+        BackColor = SettingsTheme.Window;
+        Icon = AppIcon.Load(new Size(32, 32));
 
-        var content = new Panel
+        _content = new Panel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(36, 28, 36, 28),
-            BackColor = ContentColor,
+            BackColor = SettingsTheme.Window,
         };
 
-        _bodyLabel = new Label
-        {
-            Dock = DockStyle.Top,
-            AutoSize = false,
-            Height = 60,
-            ForeColor = Color.FromArgb(96, 96, 96),
-        };
-
-        _titleLabel = new Label
-        {
-            Dock = DockStyle.Top,
-            AutoSize = false,
-            Height = 52,
-            Font = new Font("Segoe UI Semibold", 20f),
-        };
-
-        // Com Dock = Top, o último adicionado fica em cima.
-        content.Controls.Add(_bodyLabel);
-        content.Controls.Add(_titleLabel);
-
-        var sidebar = new FlowLayoutPanel
+        var nav = new FlowLayoutPanel
         {
             Dock = DockStyle.Left,
-            Width = 240,
+            Width = 290,
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
-            Padding = new Padding(8, 16, 8, 8),
-            BackColor = SidebarColor,
+            Padding = new Padding(14, 12, 14, 8),
+            BackColor = SettingsTheme.Window,
         };
 
-        _sectionButtons = new Button[SectionNames.Length];
-        for (int i = 0; i < SectionNames.Length; i++)
+        nav.Controls.Add(new Label
+        {
+            Text = "Monitor de Desempenho",
+            Font = SettingsTheme.AppTitle,
+            ForeColor = SettingsTheme.SubText,
+            AutoSize = false,
+            Size = new Size(260, 36),
+            TextAlign = ContentAlignment.MiddleLeft,
+            Margin = new Padding(4, 0, 0, 8),
+        });
+
+        _navItems = new NavItem[Sections.Length];
+        for (int i = 0; i < Sections.Length; i++)
         {
             int index = i;
-            var button = new Button
-            {
-                Text = SectionNames[i],
-                Width = 220,
-                Height = 38,
-                FlatStyle = FlatStyle.Flat,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(12, 0, 0, 0),
-                Margin = new Padding(0, 0, 0, 2),
-                BackColor = SidebarColor,
-                Cursor = Cursors.Hand,
-            };
-            button.FlatAppearance.BorderSize = 0;
-            button.Click += (_, _) => SelectSection(index);
-
-            _sectionButtons[i] = button;
-            sidebar.Controls.Add(button);
+            var item = new NavItem(Sections[i].Glyph, Sections[i].Name);
+            item.Click += (_, _) => Navigate(index);
+            _navItems[i] = item;
+            nav.Controls.Add(item);
         }
 
-        Controls.Add(content);
-        Controls.Add(sidebar);
+        Controls.Add(_content);
+        Controls.Add(nav);
 
-        SelectSection(0);
+        Navigate(Math.Clamp(initialSection, 0, Sections.Length - 1));
     }
 
-    private void SelectSection(int index)
+    /// <summary>Fecha e pede ao <c>Program</c> para reabrir a janela no mesmo lugar, com o novo tema.</summary>
+    public void RestartWithNewTheme()
     {
-        for (int i = 0; i < _sectionButtons.Length; i++)
+        _session.Flush();
+        RestartRequested = true;
+        Close();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+
+        // Barra de título escura no tema escuro.
+        int dark = SettingsTheme.IsDark ? 1 : 0;
+        NativeMethods.DwmSetWindowAttribute(Handle, NativeMethods.DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        // Grava qualquer mudança pendente antes de o processo encerrar.
+        _session.Flush();
+        base.OnFormClosing(e);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
         {
-            _sectionButtons[i].BackColor = i == index ? SelectedColor : SidebarColor;
+            _session.Dispose();
         }
 
-        _titleLabel.Text = SectionNames[index];
-        _bodyLabel.Text = "Em construção. Esta seção será implementada na Fase 4.";
+        base.Dispose(disposing);
     }
+
+    private void Navigate(int index)
+    {
+        if (index == _current)
+        {
+            return;
+        }
+
+        _current = index;
+        for (int i = 0; i < _navItems.Length; i++)
+        {
+            _navItems[i].Selected = i == index;
+        }
+
+        SettingsPage page = _pages[index] ??= CreatePage(index);
+
+        _content.SuspendLayout();
+        _content.Controls.Clear();
+        _content.Controls.Add(page);
+        _content.ResumeLayout();
+    }
+
+    /// <summary>Converte o nome da seção vindo da linha de comando (ex.: "--settings metricas").</summary>
+    public static int ParseSection(string? name) => name?.ToLowerInvariant() switch
+    {
+        "metricas" or "métricas" or "metrics" => MetricsSection,
+        "aparencia" or "aparência" or "appearance" => AppearanceSection,
+        "comportamento" or "behavior" => BehaviorSection,
+        "sobre" or "about" => AboutSection,
+        _ => HomeSection,
+    };
+
+    private SettingsPage CreatePage(int index) => index switch
+    {
+        MetricsSection => new MetricsPage(_session),
+        AppearanceSection => new AppearancePage(_session),
+        BehaviorSection => new BehaviorPage(_session),
+        AboutSection => new AboutPage(_session),
+        _ => new HomePage(_session, Navigate),
+    };
 }

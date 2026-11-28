@@ -1,74 +1,65 @@
 using System;
 using System.ComponentModel;
 using System.Drawing;
-using System.Globalization;
 using System.Windows.Forms;
 using MonitorDesempenho.Native;
+using MonitorDesempenho.Rendering;
 using MonitorDesempenho.Sensors;
 using MonitorDesempenho.Settings;
 
 namespace MonitorDesempenho;
 
 /// <summary>
-/// Widget flutuante: sem borda, sempre no topo, arrastável. Desenha direto no formulário (GDI)
-/// e só redesenha quando algum valor exibido mudou (decisão D-10).
+/// Widget flutuante: sem borda, acima dos outros apps, arrastável. O conteúdo é desenhado pelo
+/// <see cref="WidgetRenderer"/> direto no formulário e só é redesenhado quando algo exibido mudou (D-10).
+/// Recarrega o settings.json quando a janela de configurações grava (RF-16).
 /// </summary>
 internal sealed class OverlayForm : Form
 {
-    private const string Unavailable = "—";
-    private const string WidestValue = "100%";
-    private const float BaseFontPx = 13f;
+    /// <summary>Título (invisível) usado para a segunda cópia do app encontrar o widget.</summary>
+    public const string WindowTitle = "Monitor de Desempenho";
+
     private const int EdgeMargin = 16;
 
-    private static readonly Color BackgroundColor = Color.FromArgb(28, 28, 28);
-    private static readonly Color LabelColor = Color.FromArgb(0x4C, 0xC2, 0xFF);
-    private static readonly Color ValueColor = Color.FromArgb(240, 240, 240);
+    // Depois de gravar o próprio settings.json, ignora o aviso de mudança que isso gera.
+    private const int OwnWriteGraceMs = 1500;
 
-    private const TextFormatFlags LabelFlags =
-        TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Left;
-
-    private const TextFormatFlags ValueFlags =
-        TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Right;
-
-    private readonly AppSettings _settings;
     private readonly SensorService _sensors;
-    private readonly MetricSlot[] _slots;
-    private readonly MetricSlot _cpuSlot;
-    private readonly MetricSlot _ramSlot;
+    private readonly WidgetRenderer _renderer = new();
+    private readonly SettingsWatcher _watcher;
     private readonly object _snapshotLock = new();
     private readonly Action _applyLatestSnapshot;
+    private readonly NativeMethods.WinEventProc _foregroundChanged;
 
+    private AppSettings _settings;
     private SensorSnapshot _latestSnapshot;
-    private Font _labelFont = null!;
-    private Font _valueFont = null!;
+    private nint _foregroundHook;
+    private long _ignoreReloadUntil;
 
     public OverlayForm(AppSettings settings, SensorService sensors)
     {
         _settings = settings;
         _sensors = sensors;
         _applyLatestSnapshot = ApplyLatestSnapshot;
+        _foregroundChanged = OnForegroundChanged; // mantido em campo para o GC não coletar o callback
 
-        // Fase 1: só CPU e RAM. A lista virá de settings.Metrics nas próximas fases.
-        _cpuSlot = new MetricSlot("CPU");
-        _ramSlot = new MetricSlot("RAM");
-        _slots = [_cpuSlot, _ramSlot];
-
-        Text = "Monitor de Desempenho";
+        Text = WindowTitle;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
-        TopMost = true;
+        TopMost = settings.AlwaysOnTop;
         MaximizeBox = false;
         MinimizeBox = false;
-        AutoScaleMode = AutoScaleMode.None; // a escala por DPI é feita manualmente em UpdateLayoutMetrics
-        BackColor = BackgroundColor;
+        AutoScaleMode = AutoScaleMode.None; // a escala por DPI é feita no WidgetRenderer
         DoubleBuffered = true;
 
-        CreateFonts();
-        UpdateLayoutMetrics();
+        ApplyRendererSettings();
         Location = ResolveStartLocation();
+        ConfigureSensors();
 
         _sensors.SnapshotReady += OnSnapshotReady;
+        _watcher = new SettingsWatcher(this);
+        _watcher.SettingsChanged += ReloadSettings;
     }
 
     /// <summary>Modo travado: o mouse atravessa o widget (RF-05).</summary>
@@ -85,9 +76,38 @@ internal sealed class OverlayForm : Form
             }
 
             _settings.Locked = value;
-            ApplyClickThrough();
-            SettingsStore.Save(_settings);
+            ApplyWindowStyle();
+            SaveSettings();
         }
+    }
+
+    /// <summary>Mantém o widget acima de outros apps, inclusive da barra de tarefas.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool AlwaysOnTop
+    {
+        get => _settings.AlwaysOnTop;
+        set
+        {
+            if (_settings.AlwaysOnTop == value)
+            {
+                return;
+            }
+
+            _settings.AlwaysOnTop = value;
+            ApplyTopMost();
+            SaveSettings();
+        }
+    }
+
+    /// <summary>Mostra o widget (se estiver oculto) e o coloca acima dos outros apps. Nunca esconde.</summary>
+    public void ShowWidget()
+    {
+        if (!Visible)
+        {
+            Visible = true;
+        }
+
+        BringToTopMost();
     }
 
     /// <summary>Não rouba o foco do app que o usuário está usando.</summary>
@@ -111,7 +131,22 @@ internal sealed class OverlayForm : Form
         int corner = NativeMethods.DWMWCP_ROUND;
         NativeMethods.DwmSetWindowAttribute(Handle, NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
 
-        ApplyClickThrough();
+        ApplyWindowStyle();
+        ApplyTopMost();
+
+        // Aceita o pedido "mostrar o widget" mesmo vindo de um processo sem administrador.
+        NativeMethods.ChangeWindowMessageFilterEx(Handle, Program.ShowWidgetMessage, NativeMethods.MSGFLT_ALLOW, 0);
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (Program.ShowWidgetMessage != 0 && m.Msg == (int)Program.ShowWidgetMessage)
+        {
+            ShowWidget();
+            return;
+        }
+
+        base.WndProc(ref m);
     }
 
     protected override void OnVisibleChanged(EventArgs e)
@@ -122,6 +157,7 @@ internal sealed class OverlayForm : Form
         if (Visible)
         {
             _sensors.Start();
+            BringToTopMost();
         }
         else
         {
@@ -132,9 +168,7 @@ internal sealed class OverlayForm : Form
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
         base.OnDpiChanged(e);
-        CreateFonts();
-        UpdateLayoutMetrics();
-        Invalidate();
+        ApplyRendererSettings();
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
@@ -152,20 +186,15 @@ internal sealed class OverlayForm : Form
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        // Nada é alocado aqui: fontes, cores e textos são reaproveitados.
-        for (int i = 0; i < _slots.Length; i++)
-        {
-            MetricSlot slot = _slots[i];
-            TextRenderer.DrawText(e.Graphics, slot.Label, _labelFont, slot.LabelBounds, LabelColor, LabelFlags);
-            TextRenderer.DrawText(
-                e.Graphics, slot.Text.AsSpan(0, slot.TextLength), _valueFont, slot.ValueBounds, ValueColor, ValueFlags);
-        }
+        _renderer.Paint(e.Graphics, Point.Empty);
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         _sensors.SnapshotReady -= OnSnapshotReady;
         _sensors.Stop();
+        _watcher.SettingsChanged -= ReloadSettings;
+        RemoveForegroundHook();
         SavePosition();
         base.OnFormClosed(e);
     }
@@ -174,11 +203,64 @@ internal sealed class OverlayForm : Form
     {
         if (disposing)
         {
-            _labelFont?.Dispose();
-            _valueFont?.Dispose();
+            _watcher.Dispose();
+            _renderer.Dispose();
         }
 
+        RemoveForegroundHook();
         base.Dispose(disposing);
+    }
+
+    /// <summary>Configurações mudaram no disco (gravadas pela janela de personalização).</summary>
+    private void ReloadSettings()
+    {
+        if (Environment.TickCount64 < _ignoreReloadUntil)
+        {
+            return;
+        }
+
+        AppSettings loaded = SettingsStore.Load();
+
+        // A posição pertence ao widget: mantém a atual.
+        loaded.WindowX = Left;
+        loaded.WindowY = Top;
+        _settings = loaded;
+
+        ApplyRendererSettings();
+        ApplyWindowStyle();
+        ApplyTopMost();
+        ConfigureSensors();
+        _sensors.SetInterval(loaded.UpdateIntervalMs);
+        ApplyLatestSnapshot();
+    }
+
+    /// <summary>Reconfigura o desenho (métricas, tema, fonte, layout) e ajusta o tamanho da janela.</summary>
+    private void ApplyRendererSettings()
+    {
+        _renderer.Configure(_settings, DeviceDpi);
+        BackColor = _renderer.BackgroundColor;
+        ClientSize = _renderer.Size;
+
+        // Os valores voltam para "—" ao reconfigurar; reaplica a última leitura.
+        SensorSnapshot snapshot;
+        lock (_snapshotLock)
+        {
+            snapshot = _latestSnapshot;
+        }
+
+        _renderer.Update(snapshot);
+        Invalidate();
+    }
+
+    private void ConfigureSensors()
+    {
+        // Só liga os leitores caros (GPU, LibreHardwareMonitor) se o widget for exibir esses valores.
+        // Temperatura da CPU só com administrador: sem ele a leitura é impossível e a parte de CPU da
+        // LibreHardwareMonitor custaria ~20 MB à toa (medido em 28/11/2026). O valor aparece como "—".
+        _sensors.Configure(
+            gpuUsage: _renderer.Shows(MetricSource.GpuUsage),
+            cpuTemperature: _renderer.Shows(MetricSource.CpuTemp) && Program.IsElevated,
+            gpuTemperature: _renderer.Shows(MetricSource.GpuTemp));
     }
 
     /// <summary>Chamado na thread de fundo do <see cref="SensorService"/>.</summary>
@@ -213,74 +295,27 @@ internal sealed class OverlayForm : Form
             snapshot = _latestSnapshot;
         }
 
-        bool changed = _cpuSlot.SetValue(ToDisplayValue(snapshot.CpuPercent));
-        changed |= _ramSlot.SetValue(ToDisplayValue(snapshot.RamPercent));
-
         // Regra 6: só redesenha quando algo exibido mudou.
-        if (changed)
+        if (_renderer.Update(snapshot))
         {
             Invalidate();
         }
-    }
 
-    private static int ToDisplayValue(float? percent) =>
-        percent.HasValue ? (int)MathF.Round(percent.Value) : MetricSlot.NoValue;
-
-    private void CreateFonts()
-    {
-        _labelFont?.Dispose();
-        _valueFont?.Dispose();
-
-        float scale = DeviceDpi / 96f * (float)_settings.FontScale;
-        _labelFont = new Font("Segoe UI", BaseFontPx * scale, FontStyle.Regular, GraphicsUnit.Pixel);
-        _valueFont = new Font("Segoe UI Semibold", BaseFontPx * scale, FontStyle.Regular, GraphicsUnit.Pixel);
-    }
-
-    /// <summary>
-    /// Calcula posições e tamanho uma única vez (e ao mudar de DPI). A largura do valor é medida
-    /// com "100%", então o widget não muda de tamanho a cada leitura.
-    /// </summary>
-    private void UpdateLayoutMetrics()
-    {
-        float scale = DeviceDpi / 96f;
-        int padX = (int)(12 * scale);
-        int padY = (int)(6 * scale);
-        int labelGap = (int)(5 * scale);
-        int itemGap = (int)(16 * scale);
-
-        Size proposed = new(int.MaxValue, int.MaxValue);
-        Size widest = TextRenderer.MeasureText(WidestValue, _valueFont, proposed, ValueFlags);
-        int height = Math.Max(widest.Height, TextRenderer.MeasureText("CPU", _labelFont, proposed, LabelFlags).Height);
-
-        int x = padX;
-        for (int i = 0; i < _slots.Length; i++)
-        {
-            MetricSlot slot = _slots[i];
-            int labelWidth = TextRenderer.MeasureText(slot.Label, _labelFont, proposed, LabelFlags).Width;
-
-            slot.LabelBounds = new Rectangle(x, padY, labelWidth, height);
-            x += labelWidth + labelGap;
-            slot.ValueBounds = new Rectangle(x, padY, widest.Width, height);
-            x += widest.Width;
-
-            if (i < _slots.Length - 1)
-            {
-                x += itemGap;
-            }
-        }
-
-        ClientSize = new Size(x + padX, height + (padY * 2));
+        // Reforço barato (uma chamada por segundo) para casos em que nenhum app novo vem para frente,
+        // como a barra de tarefas se reerguendo ao passar o mouse.
+        BringToTopMost();
     }
 
     private Point ResolveStartLocation()
     {
         // RF-04: só usa a posição salva se ela ainda estiver em algum monitor conectado.
+        // Usa a área total (Bounds), não a WorkingArea: o widget pode ficar sobre a barra de tarefas.
         if (_settings.WindowX is int savedX && _settings.WindowY is int savedY)
         {
             var saved = new Rectangle(savedX, savedY, Width, Height);
             foreach (Screen screen in Screen.AllScreens)
             {
-                if (screen.WorkingArea.IntersectsWith(saved))
+                if (screen.Bounds.IntersectsWith(saved))
                 {
                     return saved.Location;
                 }
@@ -300,81 +335,93 @@ internal sealed class OverlayForm : Form
 
         _settings.WindowX = Left;
         _settings.WindowY = Top;
+        SaveSettings();
+    }
+
+    private void SaveSettings()
+    {
+        _ignoreReloadUntil = Environment.TickCount64 + OwnWriteGraceMs;
         SettingsStore.Save(_settings);
     }
 
-    private void ApplyClickThrough()
+    /// <summary>Aplica modo travado (click-through) e opacidade. Ambos exigem janela "layered".</summary>
+    private void ApplyWindowStyle()
     {
         if (!IsHandleCreated)
         {
             return;
         }
 
-        nint exStyle = NativeMethods.GetWindowLongPtr(Handle, NativeMethods.GWL_EXSTYLE);
-        const nint clickThrough = NativeMethods.WS_EX_TRANSPARENT | NativeMethods.WS_EX_LAYERED;
+        bool locked = _settings.Locked;
+        byte alpha = (byte)Math.Round(Math.Clamp(_settings.Opacity, 0.2, 1.0) * 255);
+        bool layered = locked || alpha < 255;
 
-        if (_settings.Locked)
+        nint exStyle = NativeMethods.GetWindowLongPtr(Handle, NativeMethods.GWL_EXSTYLE);
+        exStyle = locked ? exStyle | NativeMethods.WS_EX_TRANSPARENT : exStyle & ~(nint)NativeMethods.WS_EX_TRANSPARENT;
+        exStyle = layered ? exStyle | NativeMethods.WS_EX_LAYERED : exStyle & ~(nint)NativeMethods.WS_EX_LAYERED;
+        NativeMethods.SetWindowLongPtr(Handle, NativeMethods.GWL_EXSTYLE, exStyle);
+
+        if (layered)
         {
-            NativeMethods.SetWindowLongPtr(Handle, NativeMethods.GWL_EXSTYLE, exStyle | clickThrough);
-            // Uma janela "layered" sem atributos fica invisível: define opacidade total.
-            NativeMethods.SetLayeredWindowAttributes(Handle, 0, 255, NativeMethods.LWA_ALPHA);
-        }
-        else
-        {
-            NativeMethods.SetWindowLongPtr(Handle, NativeMethods.GWL_EXSTYLE, exStyle & ~clickThrough);
+            // Uma janela "layered" sem atributos fica invisível: sempre define a opacidade.
+            NativeMethods.SetLayeredWindowAttributes(Handle, 0, alpha, NativeMethods.LWA_ALPHA);
         }
 
         Invalidate();
     }
 
-    /// <summary>Uma métrica exibida: rótulo fixo, texto do valor num buffer reaproveitado e posições.</summary>
-    private sealed class MetricSlot
+    private void ApplyTopMost()
     {
-        public const int NoValue = int.MinValue;
+        TopMost = _settings.AlwaysOnTop;
 
-        public MetricSlot(string label)
+        if (_settings.AlwaysOnTop && IsHandleCreated && _foregroundHook == 0)
         {
-            Label = label;
-            TextLength = Format(Text, NoValue);
+            // Quando qualquer app (ou a barra de tarefas) vem para frente, o widget volta para cima.
+            _foregroundHook = NativeMethods.SetWinEventHook(
+                NativeMethods.EVENT_SYSTEM_FOREGROUND,
+                NativeMethods.EVENT_SYSTEM_FOREGROUND,
+                0,
+                _foregroundChanged,
+                0,
+                0,
+                NativeMethods.WINEVENT_OUTOFCONTEXT | NativeMethods.WINEVENT_SKIPOWNPROCESS);
+            BringToTopMost();
+        }
+        else if (!_settings.AlwaysOnTop)
+        {
+            RemoveForegroundHook();
+        }
+    }
+
+    private void RemoveForegroundHook()
+    {
+        if (_foregroundHook != 0)
+        {
+            NativeMethods.UnhookWinEvent(_foregroundHook);
+            _foregroundHook = 0;
+        }
+    }
+
+    private void OnForegroundChanged(
+        nint hook, uint eventType, nint hwnd, int idObject, int idChild, uint eventThread, uint eventTime)
+    {
+        BringToTopMost();
+    }
+
+    private void BringToTopMost()
+    {
+        if (!_settings.AlwaysOnTop || !IsHandleCreated || !Visible)
+        {
+            return;
         }
 
-        public string Label { get; }
-
-        public char[] Text { get; } = new char[8];
-
-        public int TextLength { get; private set; }
-
-        public int Value { get; private set; } = NoValue;
-
-        public Rectangle LabelBounds { get; set; }
-
-        public Rectangle ValueBounds { get; set; }
-
-        /// <summary>Atualiza o valor; retorna verdadeiro só se o texto exibido mudou.</summary>
-        public bool SetValue(int value)
-        {
-            if (value == Value)
-            {
-                return false;
-            }
-
-            Value = value;
-            TextLength = Format(Text, value);
-            return true;
-        }
-
-        // Formatação manual e invariável (InvariantGlobalization ligado), sem alocar strings.
-        private static int Format(Span<char> destination, int value)
-        {
-            if (value == NoValue)
-            {
-                Unavailable.AsSpan().CopyTo(destination);
-                return Unavailable.Length;
-            }
-
-            value.TryFormat(destination, out int written, default, CultureInfo.InvariantCulture);
-            destination[written++] = '%';
-            return written;
-        }
+        NativeMethods.SetWindowPos(
+            Handle,
+            NativeMethods.HWND_TOPMOST,
+            0,
+            0,
+            0,
+            0,
+            NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOOWNERZORDER);
     }
 }
