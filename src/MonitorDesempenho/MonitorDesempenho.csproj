@@ -17,6 +17,9 @@
     <Version>0.1.0</Version>
     <!-- Só gera recursos satélite em inglês: menos arquivos na saída. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Necessário só em Sensors/GpuUsageReader.cs: lê os nomes das instâncias do PDH direto do buffer
+         nativo, sem criar uma string por instância a cada segundo (regra de desempenho 5). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <!-- Ajustes de runtime para leveza (decisão D-11). Não remover sem medir e avisar o usuário. -->
@@ -25,5 +28,11 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>   <!-- evita thread extra de coleta -->
     <InvariantGlobalization>true</InvariantGlobalization>               <!-- não carrega dados de cultura -->
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Temperaturas (D-03). Só é carregada na memória se alguma temperatura estiver ligada:
+         todo uso fica em Sensors/LhmTemperatureSource.cs, criado sob demanda pelo SensorService. -->
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+  </ItemGroup>
 
 </Project>
