@@ -218,7 +218,7 @@ Se o arquivo não existir ou estiver corrompido, usar os valores padrão sem tra
 
 - Publicar como arquivo único autocontido:
   `dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true`
-- Opções para reduzir tamanho: compressão do single-file (`-p:EnableCompressionInSingleFile=true`). O *trimming* pode não ser suportado de forma estável com Windows Forms; testar antes de adotar.
+- Opções para reduzir tamanho: compressão do single-file (`-p:EnableCompressionInSingleFile=true`). **Medido em 28/11/2026 e descartado**: o .exe cai de ~107 para ~49 MB, mas a memória privada do widget dobra (39 → 81 MB). O zip de distribuição já fica com ~44 MB. O *trimming* não é suportado com Windows Forms. Script: `tools/publicar.ps1`.
 - Ícone próprio (`.ico`) e metadados de versão.
 - Instalador opcional (Inno Setup ou MSIX) na última fase.
 - Sem assinatura de código no início; o SmartScreen pode alertar na primeira execução.

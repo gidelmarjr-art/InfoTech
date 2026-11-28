@@ -69,7 +69,7 @@ dotnet restore
 dotnet build -c Release
 dotnet run --project src/InfoTech                 # modo widget
 dotnet run --project src/InfoTech -- --settings   # modo janela de personalização
-dotnet publish src/InfoTech -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+powershell -ExecutionPolicy Bypass -File tools/publicar.ps1   # .exe único + zip em publish/ (sem compressão: ela dobra a memória)
 ```
 
 Sempre rode `dotnet build -c Release` antes de dizer que uma tarefa está pronta. O build deve passar **sem warnings novos**.
