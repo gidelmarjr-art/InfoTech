@@ -1,9 +1,9 @@
-﻿# Gera o ícone do app (src/MonitorDesempenho/Assets/app.ico) a partir de código, sem editor de imagem.
+﻿# Gera o ícone do app (src/InfoTech/Assets/app.ico) a partir de código, sem editor de imagem.
 # Logo: quadrado arredondado azul (cor de destaque do widget) com uma linha de "pulso" branca.
 # Uso (na raiz do repositório):  powershell -ExecutionPolicy Bypass -File tools/gerar-icone.ps1
 # Tamanhos 16 a 64 px em formato BMP (compatível com tudo); 256 px em PNG.
 
-param([string]$Saida = (Join-Path $PSScriptRoot '..\src\MonitorDesempenho\Assets\app.ico'))
+param([string]$Saida = (Join-Path $PSScriptRoot '..\src\InfoTech\Assets\app.ico'))
 
 Add-Type -AssemblyName System.Drawing
 

@@ -1,13 +1,13 @@
-# Monitor de Desempenho — Especificação do Projeto
+# InfoTech — Especificação do Projeto
 
-> Nome provisório. Versão 1.1 da especificação, 26/11/2026 (adiciona janela de personalização, arquitetura em dois processos e estratégia de leveza).
+> Nome definitivo: **InfoTech** (decidido em 28/11/2026; antes, "Monitor de Desempenho", provisório). Versão 1.1 da especificação, 26/11/2026 (adiciona janela de personalização, arquitetura em dois processos e estratégia de leveza).
 > Este documento é lido por humanos e por agentes de IA (Claude, Codex). Mudanças de escopo ou de decisão devem ser registradas aqui.
 
 ## 1. Visão
 
 Um widget flutuante para Windows 11, parecido com o widget "Desempenho" do Xbox Game Bar, que mostra uso e temperatura de **CPU**, **RAM** e **GPU** em tempo real. Deve ficar na tela onde a pessoa quiser, por cima de outros apps (inclusive sobre a barra de favoritos de um navegador), e consumir o mínimo possível de memória e processador.
 
-O app tem duas partes: o **widget** (sempre residente, minúsculo) e a **janela de personalização**, do tamanho de uma janela do Explorador de Arquivos do Windows (cerca de 960 × 610 px), onde o usuário escolhe o que é exibido e como. A janela de personalização roda em processo separado e só existe enquanto está aberta (decisão D-07).
+O app tem duas partes: o **widget** (sempre residente, minúsculo) e a **janela de personalização**, do tamanho de uma janela do Explorador de Arquivos do Windows (960 × 735 px por padrão, tamanho escolhido pelo usuário em 28/11/2026), onde o usuário escolhe o que é exibido e como. A janela de personalização roda em processo separado e só existe enquanto está aberta (decisão D-07).
 
 O projeto é de **uso pessoal e de portfólio** do autor.
 
@@ -39,7 +39,7 @@ O projeto é de **uso pessoal e de portfólio** do autor.
 | RF-08 | Opção de iniciar com o Windows. |
 | RF-09 | Permitir uma única instância do app aberta ao mesmo tempo. |
 | RF-10 | Mudar de cor por limiar (por exemplo, valor alto em destaque). Fase de polimento. |
-| RF-11 | Janela de personalização (≈ 960 × 610 px) aberta pelo menu da bandeja, com menu lateral à esquerda e área de conteúdo com cartões e interruptores, no estilo das Configurações do Windows 11. |
+| RF-11 | Janela de personalização (960 × 735 px) aberta pelo menu da bandeja, com menu lateral à esquerda e área de conteúdo com cartões e interruptores, no estilo das Configurações do Windows 11. |
 | RF-12 | Seções da janela: **Início** (prévia ao vivo do widget e visão geral), **Métricas**, **Aparência**, **Comportamento** e **Sobre**. |
 | RF-13 | Em **Métricas**: escolher quais métricas aparecem (CPU %, temperatura da CPU, RAM em % ou GB, GPU %, temperatura da GPU) e a ordem delas. |
 | RF-14 | Em **Aparência**: layout horizontal ou vertical, tema, cor de destaque, opacidade e tamanho do texto. |
@@ -76,12 +76,12 @@ Os valores abaixo são **metas de projeto**, a serem medidas (seção 14), não 
 | D-06 | Configuração em JSON em `%APPDATA%` | Simples, legível, sem dependências | Registro do Windows |
 | D-07 | **Janela de personalização em processo separado**: o mesmo `.exe` abre com `--settings` e encerra ao fechar a janela | O .NET não devolve ao Windows toda a memória de uma janela fechada dentro do mesmo processo; encerrar o processo devolve tudo. O widget fica só com widget e bandeja | Criar/destruir a janela dentro do processo do widget |
 | D-08 | Comunicação widget ↔ painel somente via `settings.json` + `FileSystemWatcher` | Custo quase nulo, sem IPC, sem servidor local | Pipes nomeados, sockets, memória compartilhada |
-| D-09 | **Teste de runtime na Fase 1**: esqueleto nas duas versões, .NET moderno (8+, arquivo único) e .NET Framework 4.8 (já vem no Windows 11), e escolher a de menor memória privada | Framework 4.8 gera `.exe` bem menor e costuma usar um pouco menos memória; falta confirmar se a LibreHardwareMonitorLib tem versão compatível | Decidir por palpite |
+| D-09 | **Runtime: .NET 10** (decidido pelo usuário em 28/11/2026, após medir o mesmo esqueleto nos dois runtimes com `tools/RuntimeTest`) | O 4.8 gastou ~4 MB a menos no esqueleto (5,4 x 9,3 MB) e teria pacote bem menor, mas a diferença é ~10% do total do app (~38 MB) e migrar exigiria reescrever partes que usam APIs modernas e perderia o modo escuro dos controles nativos. Aceito: .exe autocontido de ~107 MB (zip de ~44 MB) | .NET Framework 4.8; decidir por palpite |
 | D-10 | Widget desenhado direto no formulário (GDI+), redesenhando só quando um valor muda; um único timer de 1 s fora da thread da UI | Menos objetos e menos trabalho por segundo do que uma pilha de `Label` e painéis | Vários controles; animações |
 | D-11 | Ajustes de runtime no `.csproj`: GC não concorrente e `InvariantGlobalization=true` | Evita uma thread extra de coleta e o carregamento de dados de cultura (números formatados manualmente) | Configurações padrão |
 | D-12 | `EmptyWorkingSet` fica como **último recurso**, só depois de medir sem ele | O efeito é em parte cosmético: o Windows manda páginas ao disco e elas voltam sob demanda | Usar desde o início |
 
-> Pontos que **precisam ser validados na prática** antes de dar como certos: (a) se `GetSystemTimes` fica próximo o suficiente do número do Gerenciador de Tarefas, que usa outro cálculo; (b) quais sensores de GPU a LHM entrega no notebook do usuário (principalmente GPU integrada); (c) se o uso de GPU pelos contadores "GPU Engine" do Windows é leve o bastante para dispensar a LHM quando só o GPU % estiver ligado (decisão D-03 depende disso); (d) o resultado do teste de runtime da D-09.
+> Pontos que **precisam ser validados na prática** antes de dar como certos: (a) se `GetSystemTimes` fica próximo o suficiente do número do Gerenciador de Tarefas, que usa outro cálculo; (b) quais sensores de GPU a LHM entrega no notebook do usuário (principalmente GPU integrada); (c) se o uso de GPU pelos contadores "GPU Engine" do Windows é leve o bastante para dispensar a LHM quando só o GPU % estiver ligado (decisão D-03 depende disso); (d) ~~o resultado do teste de runtime da D-09~~ (feito em 28/11/2026: .NET 10).
 
 ## 6. Arquitetura
 
@@ -104,7 +104,7 @@ PROCESSO 1 — modo widget (sempre residente)
                                                                     │
 PROCESSO 2 — modo --settings (só existe enquanto está aberto)       │
                                   ┌──────────────────────────┐      │
-                                  │ SettingsWindow (~960×610)│◄─────┘
+                                  │ SettingsWindow (~960×735)│◄─────┘
                                   │ menu lateral + cartões   │  Process.Start(--settings)
                                   └──────────────────────────┘
 ```
@@ -147,7 +147,7 @@ Regra: se uma leitura falhar ou não existir, o campo mostra `—`. Nunca exibir
 - Tamanho ajustado ao conteúdo; sem barra de título.
 - Layout horizontal ou vertical, escolhido na janela de personalização.
 
-**Janela de personalização** (referência de tamanho: a janela do Explorador de Arquivos do Windows 11, cerca de 960 × 610 px)
+**Janela de personalização** (referência de tamanho: a janela do Explorador de Arquivos do Windows 11, 960 × 735 px por padrão)
 
 ```
 ┌───────────────────────────────────────────────────────────┐
@@ -218,7 +218,7 @@ Se o arquivo não existir ou estiver corrompido, usar os valores padrão sem tra
 
 - Publicar como arquivo único autocontido:
   `dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true`
-- Opções para reduzir tamanho: compressão do single-file (`-p:EnableCompressionInSingleFile=true`). O *trimming* pode não ser suportado de forma estável com Windows Forms; testar antes de adotar.
+- Opções para reduzir tamanho: compressão do single-file (`-p:EnableCompressionInSingleFile=true`). **Medido em 28/11/2026 e descartado**: o .exe cai de ~107 para ~49 MB, mas a memória privada do widget dobra (39 → 81 MB). O zip de distribuição já fica com ~44 MB. O *trimming* não é suportado com Windows Forms. Script: `tools/publicar.ps1`.
 - Ícone próprio (`.ico`) e metadados de versão.
 - Instalador opcional (Inno Setup ou MSIX) na última fase.
 - Sem assinatura de código no início; o SmartScreen pode alertar na primeira execução.
@@ -247,7 +247,7 @@ Cada fase só termina quando todos os critérios de aceite forem atendidos.
 
 **Fase 4 — Bandeja, configuração e janela de personalização**
 - Ícone na bandeja, menu, modo travado, salvar posição, instância única, `settings.json` com `FileSystemWatcher`.
-- Modo `--settings` com a janela de personalização (≈ 960 × 610 px): menu lateral, seções Início, Métricas, Aparência, Comportamento e Sobre, prévia ao vivo.
+- Modo `--settings` com a janela de personalização (960 × 735 px): menu lateral, seções Início, Métricas, Aparência, Comportamento e Sobre, prévia ao vivo.
 - Aceite: fechar e reabrir mantém posição e escolhas; modo travado deixa o mouse atravessar; mudar uma opção na janela atualiza o widget em tempo real; ao fechar a janela, o processo `--settings` desaparece do Gerenciador de Tarefas e a memória do widget não aumenta.
 
 **Fase 5 — Polimento visual**
@@ -288,19 +288,19 @@ Cada fase só termina quando todos os critérios de aceite forem atendidos.
 
 ```powershell
 # dentro da pasta do repositório (main limpa)
-git worktree add ../MonitorDesempenho-claude -b claude/fase-1
-git worktree add ../MonitorDesempenho-codex  -b codex/fase-1-testes
+git worktree add ../InfoTech-claude -b claude/fase-1
+git worktree add ../InfoTech-codex  -b codex/fase-1-testes
 ```
 
-- Abra o Claude Code na pasta `MonitorDesempenho-claude` e o Codex na `MonitorDesempenho-codex`. Cada um enxerga a sua própria cópia dos arquivos, então não sobrescrevem um ao outro.
+- Abra o Claude Code na pasta `InfoTech-claude` e o Codex na `InfoTech-codex`. Cada um enxerga a sua própria cópia dos arquivos, então não sobrescrevem um ao outro.
 - Dê a cada agente uma tarefa **diferente** e de arquivos diferentes (por exemplo: um faz `Sensors/`, outro faz `OverlayForm.cs`).
 - Ao terminar, faça merge de cada branch na `main`, uma por vez, e rode o build.
-- Para remover depois: `git worktree remove ../MonitorDesempenho-claude`.
+- Para remover depois: `git worktree remove ../InfoTech-claude`.
 
 ## 15. Pontos em aberto
 
 - Qual é a GPU do notebook (NVIDIA, AMD, Intel integrada ou duas)? Define o fallback de GPU.
 - Layout padrão: horizontal (como o Game Bar) ou vertical? (A janela de personalização permitirá os dois.)
-- **Nome definitivo do projeto** (uso pessoal e portfólio). Candidatos sugeridos: **Pulso** ("os sinais vitais do seu PC"), Pluma, Vitals, Leve, Hertz. Antes de decidir, conferir se o nome já existe no GitHub e na Microsoft Store (não verificado). Quando for escolhido, atualizar título, namespace, pasta `%APPDATA%`, `AGENTS.md`, `CLAUDE.md` e `PROGRESSO.md`.
+- ~~Nome definitivo do projeto~~ — decidido em 28/11/2026: **InfoTech**. Namespace, executável (`InfoTech.exe`), pasta `%APPDATA%\InfoTech` e documentos atualizados; configurações e "iniciar com o Windows" do nome antigo são migrados automaticamente.
 - Distribuir só o `.exe` ou também um instalador?
-- Resultado do teste de runtime da Fase 1 (.NET moderno x .NET Framework 4.8), decisão D-09.
+- ~~Resultado do teste de runtime da Fase 1~~ — decidido em 28/11/2026: .NET 10 (D-09).

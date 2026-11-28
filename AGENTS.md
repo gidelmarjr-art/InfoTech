@@ -1,4 +1,4 @@
-# AGENTS.md — Monitor de Desempenho
+# AGENTS.md — InfoTech
 
 Instruções para agentes de IA (Codex, Claude Code e outros). Este arquivo é a **fonte única de verdade** das regras do projeto. O `CLAUDE.md` apenas importa este arquivo, então **edite aqui**, nunca duplique regras no `CLAUDE.md`.
 
@@ -13,9 +13,9 @@ Se algo aqui contradiz `docs/PROJETO.md`, vale o `docs/PROJETO.md`. Avise o usu�
 
 Widget flutuante e **muito leve** para Windows 11 que mostra, em tempo real, uso e temperatura de CPU, RAM e GPU. Inspirado no widget "Desempenho" do Xbox Game Bar. A janela fica sempre no topo, pode ser arrastada para qualquer lugar da tela e não atrapalha o uso do computador.
 
-Além do widget, o app tem uma **janela de personalização** (cerca de 960 × 610 px, mesmo tamanho de uma janela do Explorador de Arquivos) com menu lateral e cartões estilo Configurações do Windows 11, onde o usuário escolhe o que o widget exibe e como.
+Além do widget, o app tem uma **janela de personalização** (960 × 735 px por padrão, tamanho escolhido pelo usuário) com menu lateral e cartões estilo Configurações do Windows 11, onde o usuário escolhe o que o widget exibe e como.
 
-O projeto é de uso pessoal e também peça de portfólio do usuário. O nome definitivo ainda **não foi escolhido** (veja `docs/PROJETO.md`, seção 15); "Monitor de Desempenho" é provisório.
+O projeto é de uso pessoal e também peça de portfólio do usuário. O nome definitivo é **InfoTech** (decidido em 28/11/2026; antes era "Monitor de Desempenho", nome provisório que ainda aparece no histórico do `PROGRESSO.md`).
 
 Prioridade número 1: **consumir o mínimo possível de RAM e CPU**.
 
@@ -31,22 +31,22 @@ A comunicação é só pelo `settings.json`: o painel grava, o widget percebe a 
 ## Stack
 
 - Linguagem: C#
-- Runtime: .NET (LTS mais recente; alvo `net8.0-windows` ou superior). **Em aberto:** comparar com .NET Framework 4.8 na Fase 1 (veja `docs/PROJETO.md`, seção 5 e decisão D-09)
+- Runtime: **.NET 10** (`net10.0-windows`, LTS). Decidido pelo usuário em 28/11/2026 após a medição da D-09: o .NET Framework 4.8 foi comparado e descartado (veja `docs/PROJETO.md`, seção 5)
 - Interface: Windows Forms (escolhido por ser mais leve que WPF); o widget desenha direto no formulário (GDI+), sem pilha de controles
 - Sensores: APIs nativas do Windows (P/Invoke) para CPU % e RAM %; `LibreHardwareMonitorLib` (NuGet) **somente sob demanda**, para temperaturas e, se necessário, GPU
-- Configuração: JSON em `%APPDATA%\MonitorDesempenho\settings.json`
+- Configuração: JSON em `%APPDATA%\InfoTech\settings.json`
 - Plataforma: Windows 11, x64
 
 ## Estrutura de pastas
 
 ```
-MonitorDesempenho/
+InfoTech/
 ├─ AGENTS.md
 ├─ CLAUDE.md
 ├─ docs/
 │  ├─ PROJETO.md
 │  └─ PROGRESSO.md
-├─ src/MonitorDesempenho/
+├─ src/InfoTech/
 │  ├─ Program.cs      (escolhe o modo: widget ou --settings)
 │  ├─ OverlayForm.cs  (widget flutuante)
 │  ├─ TrayController.cs
@@ -59,7 +59,7 @@ MonitorDesempenho/
 │  ├─ Assets/         (app.ico, gerado por tools/gerar-icone.ps1)
 │  └─ app.manifest
 ├─ tools/             (scripts auxiliares, ex.: gerar-icone.ps1)
-└─ MonitorDesempenho.sln
+└─ InfoTech.sln
 ```
 
 ## Comandos (PowerShell)
@@ -67,9 +67,9 @@ MonitorDesempenho/
 ```powershell
 dotnet restore
 dotnet build -c Release
-dotnet run --project src/MonitorDesempenho                 # modo widget
-dotnet run --project src/MonitorDesempenho -- --settings   # modo janela de personalização
-dotnet publish src/MonitorDesempenho -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+dotnet run --project src/InfoTech                 # modo widget
+dotnet run --project src/InfoTech -- --settings   # modo janela de personalização
+powershell -ExecutionPolicy Bypass -File tools/publicar.ps1   # .exe único + zip em publish/ (sem compressão: ela dobra a memória)
 ```
 
 Sempre rode `dotnet build -c Release` antes de dizer que uma tarefa está pronta. O build deve passar **sem warnings novos**.
@@ -129,7 +129,7 @@ O usuário usa **Claude e Codex em paralelo** neste repositório. Para não have
 
 ## O que NÃO fazer
 
-- Não migrar para Electron, Tauri, WPF ou outra stack sem o usuário pedir. A escolha de stack é uma decisão registrada. A única comparação prevista é .NET moderno x .NET Framework 4.8 na Fase 1, feita por medição (decisão D-09).
+- Não migrar para Electron, Tauri, WPF ou outra stack sem o usuário pedir. A escolha de stack é uma decisão registrada. A comparação .NET moderno x .NET Framework 4.8 já foi feita e decidida (D-09: .NET 10); não reabra sem o usuário pedir.
 - Não embutir a janela de personalização no processo do widget.
 - Não iniciar a LibreHardwareMonitor se nenhuma métrica que dependa dela estiver ligada.
 - Não adicionar gráficos, histórico em disco, conta de usuário, sincronização ou qualquer recurso fora do escopo de `docs/PROJETO.md`.

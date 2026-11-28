@@ -1,10 +1,10 @@
-# PROGRESSO — Monitor de Desempenho
+# PROGRESSO — InfoTech
 
 Memória compartilhada entre Claude, Codex e o usuário. **Todo agente deve ler este arquivo antes de começar e atualizá-lo ao terminar.**
 
 ## Estado atual
 
-- Fase atual: **Fase 4 — Bandeja, configuração e janela de personalização** (implementada na branch `claude/fase-2-3`, junto com as Fases 2 e 3). Pendente: teste com .NET Framework 4.8 (D-09) e temperatura da CPU (depende do driver PawnIO).
+- Fase atual: **Fase 6 — Empacotamento** (em andamento na branch `claude/infotech`). Fases 1 a 4 concluídas (runtime definido: .NET 10; temperatura da CPU funcionando com PawnIO + administrador). Fase 5: falta só o teste em duas escalas de tela.
 - Última fase concluída: nenhuma
 - Branch principal: `main`
 
@@ -23,7 +23,6 @@ Liste aqui o que cada agente está fazendo agora, para evitar que dois mexam nos
 3. Conferir se a leitura de temperatura da NVIDIA MX570 impede a GPU dedicada de dormir (bateria).
 4. Testar "Sempre visível" clicando na barra de tarefas e com o menu Iniciar aberto.
 5. Teste de runtime da D-09 (.NET Framework 4.8).
-6. **O usuário escolhe o nome definitivo do projeto** (candidatos em `docs/PROJETO.md`, seção 15).
 
 ## Medições de memória
 
@@ -41,6 +40,10 @@ Preencher a partir da Fase 1. Use a coluna "Memória (conjunto de trabalho priva
 | 28/11/2026 | Claude | `claude/fase-2-3` | Padrão (tudo ligado), sem administrador | 38,1 MB | Temperatura da CPU não é pedida à LHM sem admin; CPU do app 0,10% |
 | 28/11/2026 | Claude | `claude/fase-2-3` (Fase 4) | Padrão, sem admin, com bandeja nova, FileSystemWatcher e gancho de "sempre visível" | 38,5 MB | Igual à medição anterior (38,1 MB): os recursos da Fase 4 não pesaram no widget |
 | 28/11/2026 | Claude | `claude/fase-2-3` (logo + tema da janela) | Padrão, tudo ligado, sem admin | 38,4 MB | Leitura de 41,6 MB logo após abrir era aquecimento; estável em 38,4 MB. CPU + RAM + GPU %: 17,5 MB |
+| 28/11/2026 | Claude | `claude/infotech` (D-09) | Esqueleto (CPU + RAM) em .NET 10 | 8,8–9,9 MB | `tools/RuntimeTest`; 12 threads; working set ~49 MB |
+| 28/11/2026 | Claude | `claude/infotech` (D-09) | Mesmo esqueleto em .NET Framework 4.8 | 5,3–5,5 MB | 10 threads; working set ~34 MB; saída de 10 KB (o runtime já vem no Windows) |
+| 28/11/2026 | Claude | `claude/infotech` (Fase 6) | `InfoTech.exe` único, sem compressão, tudo ligado | 39,4 MB | 107 MB em disco (zip de 44 MB); pronto em ~0,8 s |
+| 28/11/2026 | Claude | `claude/infotech` (Fase 6) | `InfoTech.exe` único, com compressão | 81,3 MB | 49 MB em disco; descartado por dobrar a memória |
 
 Situações a medir: (1) widget só com CPU e RAM; (2) widget com temperaturas ligadas; (3) janela de personalização aberta e depois fechada. No teste da D-09, medir o esqueleto em .NET moderno e em .NET Framework 4.8.
 
@@ -52,6 +55,8 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 - 26/11/2026 — Escopo ampliado: além do widget, haverá uma janela de personalização (≈ 960 × 610 px, tamanho do Explorador de Arquivos) com seções Início, Métricas, Aparência, Comportamento e Sobre (RF-11 a RF-17).
 - 26/11/2026 — Estratégia de leveza adotada (D-07 a D-12): janela de personalização em processo separado (`--settings`); LHM carregada só sob demanda; widget desenhado direto no formulário; GC não concorrente e `InvariantGlobalization`; comparação .NET moderno x .NET Framework 4.8 por medição na Fase 1; `EmptyWorkingSet` só como último recurso.
 - 26/11/2026 — Projeto é de uso pessoal e de portfólio do autor. Nome definitivo ainda em aberto; "Monitor de Desempenho" é provisório.
+- 28/11/2026 — **Nome definitivo: InfoTech.** Projeto em `src/InfoTech`, solução `InfoTech.sln`, executável `InfoTech.exe`, configurações em `%APPDATA%\InfoTech` (o `settings.json` antigo é copiado na primeira abertura), entrada "InfoTech" em "iniciar com o Windows" (a antiga é trocada automaticamente). Entradas anteriores deste arquivo mantêm o nome antigo como histórico.
+- 28/11/2026 — Tamanho padrão da janela de configurações: 960 × 735 px (escolhido pelo usuário).
 
 - 28/11/2026 — GPU % pelos contadores "GPU Engine" do Windows (PDH, sem dependência nova). Validação (c) da seção 5 do PROJETO: os contadores bastam, a LHM não é necessária para o GPU %; custo medido em ~8 MB e CPU desprezível.
 - 28/11/2026 — Temperatura da CPU só é pedida à LibreHardwareMonitor quando o app está como administrador (sem admin a leitura é impossível e a parte de CPU da LHM custava ~20 MB à toa). Sem admin o widget mostra "—".
@@ -63,9 +68,14 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 - 28/11/2026 — Logo do app: quadrado arredondado azul (cor de destaque) com linha de "pulso" branca. Gerado por código (`tools/gerar-icone.ps1` → `Assets/app.ico`, 16 a 256 px), sem editor de imagem. Usado no .exe, na bandeja e na janela de configurações.
 - 28/11/2026 — Tema da janela de configurações: claro, escuro ou "conforme o sistema" (padrão). Usa `Application.SetColorMode` (experimental no WinForms, WFO5001, suprimido com justificativa em `Program.cs`) para os controles nativos e uma paleta própria nos cartões. Trocar o tema recria a janela no mesmo lugar e na mesma seção, sem reiniciar o processo.
 
+- 28/11/2026 — **D-09 decidido pelo usuário: .NET 10.** Medição: .NET Framework 4.8 gasta ~4 MB a menos no esqueleto (5,4 x 9,3 MB) e teria pacote bem menor, mas a migração exigiria reescrever partes com APIs modernas e perderia o modo escuro dos controles nativos. O .NET 10 fica como runtime definitivo; `tools/RuntimeTest` permanece como registro da medição.
+- 28/11/2026 — Publicação: .exe único autocontido **sem** compressão (`tools/publicar.ps1`).
+
 ## Registro de trabalho
 
 Formato: `data — agente — o que mudou — o que falta`. Entradas mais recentes no topo.
+
+- 28/11/2026 — Claude — Na branch `claude/infotech`: tamanho padrão da janela de configurações 960 × 735; renomeação completa para InfoTech com migração automática das configurações e da inicialização com o Windows (testada: settings copiado, entrada Run trocada); teste de runtime D-09 (`tools/RuntimeTest`, medido nos dois runtimes); início da Fase 6 com `tools/publicar.ps1` (.exe único de 107 MB, zip de 44 MB, 39,4 MB de memória, abre em ~0,8 s). Build: 0 avisos, 0 erros — Falta: README; iniciar com o Windows já como administrador (tarefa agendada); testar o .exe num Windows sem .NET; apagar a pasta antiga `src/MonitorDesempenho` (só restam `bin`/`obj`, travados pelo widget antigo aberto).
 
 - 28/11/2026 — Claude — Bug relatado: o widget "sumia" ao abrir pelos ícones ocultos. Causa: o clique esquerdo no ícone da bandeja alternava a visibilidade (com o widget visível, escondia). Correções: (1) clique no ícone agora só mostra o widget e o coloca no topo (`OverlayForm.ShowWidget`); (2) o item do menu virou "Ocultar widget"/"Mostrar widget" conforme o estado, sem marca de seleção; (3) abrir o app de novo (ou ele iniciar com o Windows) com o widget já rodando faz o widget reaparecer: a segunda cópia manda a mensagem registrada `MonitorDesempenho.ShowWidget` (liberada para processos sem admin via `ChangeWindowMessageFilterEx`) e encerra; (4) dica do ícone mostra "(oculto, clique para mostrar)". Também: `Ui/FluentIcons.cs` voltou a usar sequências de escape legíveis (os caracteres dos ícones tinham sido gravados crus no código). Build: 0 avisos, 0 erros — Falta: teste ponta a ponta "ocultar → abrir de novo" (bloqueado pelo widget elevado da versão anterior aberto); commit.
 
