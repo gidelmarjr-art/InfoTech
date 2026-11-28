@@ -18,7 +18,9 @@ internal sealed class SettingsSession : IDisposable
     public SettingsSession()
     {
         Settings = SettingsStore.Load();
-        Settings.StartWithWindows = StartupRegistration.IsEnabled();
+        // O estado real vem do Windows (chave Run e tarefa agendada), não do arquivo.
+        Settings.StartElevated = ElevatedStartup.IsEnabled();
+        Settings.StartWithWindows = Settings.StartElevated || StartupRegistration.IsEnabled();
         _saveTimer.Tick += (_, _) => SaveNow();
     }
 

@@ -6,6 +6,7 @@ using InfoTech.Native;
 using InfoTech.Rendering;
 using InfoTech.Sensors;
 using InfoTech.Settings;
+using InfoTech.Ui;
 
 namespace InfoTech;
 
@@ -145,6 +146,15 @@ internal sealed class OverlayForm : Form
         {
             ShowWidget();
             return;
+        }
+
+        // O usuário trocou o tema do Windows: com o tema "conforme o sistema", redesenha nas cores novas.
+        if (m.Msg == NativeMethods.WM_SETTINGCHANGE
+            && _settings.Theme == "system"
+            && m.LParam != 0
+            && System.Runtime.InteropServices.Marshal.PtrToStringUni(m.LParam) == WindowsTheme.ChangeNotification)
+        {
+            ApplyRendererSettings();
         }
 
         base.WndProc(ref m);

@@ -31,6 +31,7 @@ internal static class NativeMethods
     internal const uint WINEVENT_SKIPOWNPROCESS = 0x0002;
 
     internal const int SW_RESTORE = 9;
+    internal const int WM_SETTINGCHANGE = 0x001A;
     internal const uint MSGFLT_ALLOW = 1;
     internal const int DWMWCP_ROUNDSMALL = 3;
     internal const int DWMWA_BORDER_COLOR = 34;

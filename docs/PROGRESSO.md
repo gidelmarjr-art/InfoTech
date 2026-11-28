@@ -18,11 +18,12 @@ Liste aqui o que cada agente está fazendo agora, para evitar que dois mexam nos
 
 ## Próximos passos
 
-1. ~~Temperatura da CPU~~: resolvido em 28/11/2026 — o usuário instalou o PawnIO e, como administrador, a temperatura aparece.
-2. Iniciar já como administrador com o Windows (tarefa agendada, Fase 6), para a temperatura da CPU não depender de reiniciar pela bandeja.
-3. Conferir se a leitura de temperatura da NVIDIA MX570 impede a GPU dedicada de dormir (bateria).
-4. Testar "Sempre visível" clicando na barra de tarefas e com o menu Iniciar aberto.
-5. Teste de runtime da D-09 (.NET Framework 4.8).
+1. Usuário testa "Iniciar como administrador" (confirmar o UAC uma vez e reiniciar o PC para ver o widget abrir já com a temperatura da CPU).
+2. Publicar o `InfoTech-win-x64.zip` como Release no GitHub (link já usado no README).
+3. Testar o `.exe` num PC sem .NET (critério de aceite da Fase 6).
+4. Fase 5: testar em duas escalas de tela (ex.: 100% e 125%).
+5. Testes longos: 24 h sem crescimento de memória (RNF-05); efeito da leitura da NVIDIA na bateria.
+6. Opcional: instalador (Inno Setup ou MSIX).
 
 ## Medições de memória
 
@@ -74,6 +75,8 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 ## Registro de trabalho
 
 Formato: `data — agente — o que mudou — o que falta`. Entradas mais recentes no topo.
+
+- 28/11/2026 — Claude — Fase 6 na branch `claude/fase-6`: (1) "Iniciar como administrador" em Comportamento → Inicialização, por tarefa agendada (`Settings/ElevatedStartup`, XML com início na bateria, sem tempo limite e sem instância duplicada; XML validado criando e apagando uma tarefa de teste sem elevação; com a tarefa ativa, a chave Run é removida); (2) tema do widget "Conforme o sistema", que acompanha a troca de tema do Windows em tempo real (`Ui/WindowsTheme`); (3) `README.md` completo com prints em `docs/img/`; (4) pasta antiga `src/MonitorDesempenho` removida. Build: 0 avisos, 0 erros — Falta: o usuário testar a ativação da tarefa (exige confirmar o UAC) e a troca de tema do Windows com o widget aberto; medir a memória do widget desta versão (o widget elevado da versão anterior estava aberto e bloqueou a abertura da nova); Release no GitHub com o zip; teste do .exe num PC sem .NET; teste em duas escalas de tela (Fase 5).
 
 - 28/11/2026 — Claude — Na branch `claude/infotech`: tamanho padrão da janela de configurações 960 × 735; renomeação completa para InfoTech com migração automática das configurações e da inicialização com o Windows (testada: settings copiado, entrada Run trocada); teste de runtime D-09 (`tools/RuntimeTest`, medido nos dois runtimes); início da Fase 6 com `tools/publicar.ps1` (.exe único de 107 MB, zip de 44 MB, 39,4 MB de memória, abre em ~0,8 s). Build: 0 avisos, 0 erros — Falta: README; iniciar com o Windows já como administrador (tarefa agendada); testar o .exe num Windows sem .NET; apagar a pasta antiga `src/MonitorDesempenho` (só restam `bin`/`obj`, travados pelo widget antigo aberto).
 

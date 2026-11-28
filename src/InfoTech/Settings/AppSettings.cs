@@ -39,6 +39,9 @@ internal sealed class AppSettings
 
     public bool StartWithWindows { get; set; }
 
+    /// <summary>Iniciar com o Windows já como administrador (tarefa agendada; libera a temperatura da CPU).</summary>
+    public bool StartElevated { get; set; }
+
     /// <summary>Mantém o widget acima de outros apps, inclusive da barra de tarefas.</summary>
     public bool AlwaysOnTop { get; set; } = true;
 

@@ -1,7 +1,4 @@
-using System;
 using System.Drawing;
-using System.Security;
-using Microsoft.Win32;
 using InfoTech.Ui;
 
 namespace InfoTech.SettingsWindow;
@@ -115,21 +112,5 @@ internal static class SettingsTheme
     };
 
     /// <summary>Lê a preferência "Modo do aplicativo" do Windows (Personalização → Cores).</summary>
-    public static bool SystemUsesDarkTheme()
-    {
-        try
-        {
-            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(
-                @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-            return key?.GetValue("AppsUseLightTheme") is int value && value == 0;
-        }
-        catch (SecurityException)
-        {
-            return false;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
+    public static bool SystemUsesDarkTheme() => WindowsTheme.AppsUseDarkTheme();
 }

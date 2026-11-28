@@ -37,8 +37,8 @@ internal sealed class AppearancePage : SettingsPage
                 i => s.Layout = i == 1 ? "vertical" : "horizontal"));
 
         AddCard(FluentIcons.Brightness, "Tema", "Cor de fundo e do texto do widget",
-            CreateCombo(["Escuro", "Claro"], s.Theme == "light" ? 1 : 0,
-                i => s.Theme = i == 1 ? "light" : "dark"));
+            CreateCombo(["Escuro", "Claro", "Conforme o sistema"], s.Theme switch { "light" => 1, "system" => 2, _ => 0 },
+                i => s.Theme = i switch { 1 => "light", 2 => "system", _ => "dark" }));
 
         AddCard(FluentIcons.Color, "Cor de destaque", "Cor dos rótulos", CreateAccentPicker());
 

@@ -64,7 +64,7 @@ internal sealed class HomePage : SettingsPage
         _metricsCard.Description = names.Count == 0 ? "Nenhuma métrica ligada" : "Exibindo: " + string.Join(", ", names);
 
         string layout = s.Layout == "vertical" ? "Vertical" : "Horizontal";
-        string theme = s.Theme == "light" ? "claro" : "escuro";
+        string theme = s.Theme switch { "light" => "claro", "system" => "do sistema", _ => "escuro" };
         int opacity = (int)Math.Round(s.Opacity * 100);
         _appearanceCard.Description = $"{layout}, tema {theme}, opacidade {opacity}%";
     }

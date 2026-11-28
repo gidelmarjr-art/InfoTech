@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Windows.Forms;
 using InfoTech.Sensors;
 using InfoTech.Settings;
+using InfoTech.Ui;
 
 namespace InfoTech.Rendering;
 
@@ -53,7 +54,13 @@ internal sealed class WidgetRenderer : IDisposable
         _warnCelsius = settings.Alerts.TempWarnC;
         _labelColor = ParseColor(settings.AccentColor, DefaultAccent);
 
-        bool light = string.Equals(settings.Theme, "light", StringComparison.OrdinalIgnoreCase);
+        // "system": segue o modo claro/escuro do Windows (o widget é avisado quando ele muda).
+        bool light = settings.Theme switch
+        {
+            "light" => true,
+            "system" => !WindowsTheme.AppsUseDarkTheme(),
+            _ => false,
+        };
         BackgroundColor = light ? LightBackground : DarkBackground;
         _valueColor = light ? LightValue : DarkValue;
 
