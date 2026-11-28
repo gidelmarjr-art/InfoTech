@@ -1,13 +1,13 @@
-# Monitor de Desempenho — Especificação do Projeto
+# InfoTech — Especificação do Projeto
 
-> Nome provisório. Versão 1.1 da especificação, 26/11/2026 (adiciona janela de personalização, arquitetura em dois processos e estratégia de leveza).
+> Nome definitivo: **InfoTech** (decidido em 28/11/2026; antes, "Monitor de Desempenho", provisório). Versão 1.1 da especificação, 26/11/2026 (adiciona janela de personalização, arquitetura em dois processos e estratégia de leveza).
 > Este documento é lido por humanos e por agentes de IA (Claude, Codex). Mudanças de escopo ou de decisão devem ser registradas aqui.
 
 ## 1. Visão
 
 Um widget flutuante para Windows 11, parecido com o widget "Desempenho" do Xbox Game Bar, que mostra uso e temperatura de **CPU**, **RAM** e **GPU** em tempo real. Deve ficar na tela onde a pessoa quiser, por cima de outros apps (inclusive sobre a barra de favoritos de um navegador), e consumir o mínimo possível de memória e processador.
 
-O app tem duas partes: o **widget** (sempre residente, minúsculo) e a **janela de personalização**, do tamanho de uma janela do Explorador de Arquivos do Windows (cerca de 960 × 610 px), onde o usuário escolhe o que é exibido e como. A janela de personalização roda em processo separado e só existe enquanto está aberta (decisão D-07).
+O app tem duas partes: o **widget** (sempre residente, minúsculo) e a **janela de personalização**, do tamanho de uma janela do Explorador de Arquivos do Windows (960 × 735 px por padrão, tamanho escolhido pelo usuário em 28/11/2026), onde o usuário escolhe o que é exibido e como. A janela de personalização roda em processo separado e só existe enquanto está aberta (decisão D-07).
 
 O projeto é de **uso pessoal e de portfólio** do autor.
 
@@ -39,7 +39,7 @@ O projeto é de **uso pessoal e de portfólio** do autor.
 | RF-08 | Opção de iniciar com o Windows. |
 | RF-09 | Permitir uma única instância do app aberta ao mesmo tempo. |
 | RF-10 | Mudar de cor por limiar (por exemplo, valor alto em destaque). Fase de polimento. |
-| RF-11 | Janela de personalização (≈ 960 × 610 px) aberta pelo menu da bandeja, com menu lateral à esquerda e área de conteúdo com cartões e interruptores, no estilo das Configurações do Windows 11. |
+| RF-11 | Janela de personalização (960 × 735 px) aberta pelo menu da bandeja, com menu lateral à esquerda e área de conteúdo com cartões e interruptores, no estilo das Configurações do Windows 11. |
 | RF-12 | Seções da janela: **Início** (prévia ao vivo do widget e visão geral), **Métricas**, **Aparência**, **Comportamento** e **Sobre**. |
 | RF-13 | Em **Métricas**: escolher quais métricas aparecem (CPU %, temperatura da CPU, RAM em % ou GB, GPU %, temperatura da GPU) e a ordem delas. |
 | RF-14 | Em **Aparência**: layout horizontal ou vertical, tema, cor de destaque, opacidade e tamanho do texto. |
@@ -104,7 +104,7 @@ PROCESSO 1 — modo widget (sempre residente)
                                                                     │
 PROCESSO 2 — modo --settings (só existe enquanto está aberto)       │
                                   ┌──────────────────────────┐      │
-                                  │ SettingsWindow (~960×610)│◄─────┘
+                                  │ SettingsWindow (~960×735)│◄─────┘
                                   │ menu lateral + cartões   │  Process.Start(--settings)
                                   └──────────────────────────┘
 ```
@@ -147,7 +147,7 @@ Regra: se uma leitura falhar ou não existir, o campo mostra `—`. Nunca exibir
 - Tamanho ajustado ao conteúdo; sem barra de título.
 - Layout horizontal ou vertical, escolhido na janela de personalização.
 
-**Janela de personalização** (referência de tamanho: a janela do Explorador de Arquivos do Windows 11, cerca de 960 × 610 px)
+**Janela de personalização** (referência de tamanho: a janela do Explorador de Arquivos do Windows 11, 960 × 735 px por padrão)
 
 ```
 ┌───────────────────────────────────────────────────────────┐
@@ -247,7 +247,7 @@ Cada fase só termina quando todos os critérios de aceite forem atendidos.
 
 **Fase 4 — Bandeja, configuração e janela de personalização**
 - Ícone na bandeja, menu, modo travado, salvar posição, instância única, `settings.json` com `FileSystemWatcher`.
-- Modo `--settings` com a janela de personalização (≈ 960 × 610 px): menu lateral, seções Início, Métricas, Aparência, Comportamento e Sobre, prévia ao vivo.
+- Modo `--settings` com a janela de personalização (960 × 735 px): menu lateral, seções Início, Métricas, Aparência, Comportamento e Sobre, prévia ao vivo.
 - Aceite: fechar e reabrir mantém posição e escolhas; modo travado deixa o mouse atravessar; mudar uma opção na janela atualiza o widget em tempo real; ao fechar a janela, o processo `--settings` desaparece do Gerenciador de Tarefas e a memória do widget não aumenta.
 
 **Fase 5 — Polimento visual**
@@ -288,19 +288,19 @@ Cada fase só termina quando todos os critérios de aceite forem atendidos.
 
 ```powershell
 # dentro da pasta do repositório (main limpa)
-git worktree add ../MonitorDesempenho-claude -b claude/fase-1
-git worktree add ../MonitorDesempenho-codex  -b codex/fase-1-testes
+git worktree add ../InfoTech-claude -b claude/fase-1
+git worktree add ../InfoTech-codex  -b codex/fase-1-testes
 ```
 
-- Abra o Claude Code na pasta `MonitorDesempenho-claude` e o Codex na `MonitorDesempenho-codex`. Cada um enxerga a sua própria cópia dos arquivos, então não sobrescrevem um ao outro.
+- Abra o Claude Code na pasta `InfoTech-claude` e o Codex na `InfoTech-codex`. Cada um enxerga a sua própria cópia dos arquivos, então não sobrescrevem um ao outro.
 - Dê a cada agente uma tarefa **diferente** e de arquivos diferentes (por exemplo: um faz `Sensors/`, outro faz `OverlayForm.cs`).
 - Ao terminar, faça merge de cada branch na `main`, uma por vez, e rode o build.
-- Para remover depois: `git worktree remove ../MonitorDesempenho-claude`.
+- Para remover depois: `git worktree remove ../InfoTech-claude`.
 
 ## 15. Pontos em aberto
 
 - Qual é a GPU do notebook (NVIDIA, AMD, Intel integrada ou duas)? Define o fallback de GPU.
 - Layout padrão: horizontal (como o Game Bar) ou vertical? (A janela de personalização permitirá os dois.)
-- **Nome definitivo do projeto** (uso pessoal e portfólio). Candidatos sugeridos: **Pulso** ("os sinais vitais do seu PC"), Pluma, Vitals, Leve, Hertz. Antes de decidir, conferir se o nome já existe no GitHub e na Microsoft Store (não verificado). Quando for escolhido, atualizar título, namespace, pasta `%APPDATA%`, `AGENTS.md`, `CLAUDE.md` e `PROGRESSO.md`.
+- ~~Nome definitivo do projeto~~ — decidido em 28/11/2026: **InfoTech**. Namespace, executável (`InfoTech.exe`), pasta `%APPDATA%\InfoTech` e documentos atualizados; configurações e "iniciar com o Windows" do nome antigo são migrados automaticamente.
 - Distribuir só o `.exe` ou também um instalador?
 - Resultado do teste de runtime da Fase 1 (.NET moderno x .NET Framework 4.8), decisão D-09.

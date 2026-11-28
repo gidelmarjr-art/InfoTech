@@ -1,4 +1,4 @@
-# PROGRESSO — Monitor de Desempenho
+# PROGRESSO — InfoTech
 
 Memória compartilhada entre Claude, Codex e o usuário. **Todo agente deve ler este arquivo antes de começar e atualizá-lo ao terminar.**
 
@@ -23,7 +23,6 @@ Liste aqui o que cada agente está fazendo agora, para evitar que dois mexam nos
 3. Conferir se a leitura de temperatura da NVIDIA MX570 impede a GPU dedicada de dormir (bateria).
 4. Testar "Sempre visível" clicando na barra de tarefas e com o menu Iniciar aberto.
 5. Teste de runtime da D-09 (.NET Framework 4.8).
-6. **O usuário escolhe o nome definitivo do projeto** (candidatos em `docs/PROJETO.md`, seção 15).
 
 ## Medições de memória
 
@@ -52,6 +51,8 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 - 26/11/2026 — Escopo ampliado: além do widget, haverá uma janela de personalização (≈ 960 × 610 px, tamanho do Explorador de Arquivos) com seções Início, Métricas, Aparência, Comportamento e Sobre (RF-11 a RF-17).
 - 26/11/2026 — Estratégia de leveza adotada (D-07 a D-12): janela de personalização em processo separado (`--settings`); LHM carregada só sob demanda; widget desenhado direto no formulário; GC não concorrente e `InvariantGlobalization`; comparação .NET moderno x .NET Framework 4.8 por medição na Fase 1; `EmptyWorkingSet` só como último recurso.
 - 26/11/2026 — Projeto é de uso pessoal e de portfólio do autor. Nome definitivo ainda em aberto; "Monitor de Desempenho" é provisório.
+- 28/11/2026 — **Nome definitivo: InfoTech.** Projeto em `src/InfoTech`, solução `InfoTech.sln`, executável `InfoTech.exe`, configurações em `%APPDATA%\InfoTech` (o `settings.json` antigo é copiado na primeira abertura), entrada "InfoTech" em "iniciar com o Windows" (a antiga é trocada automaticamente). Entradas anteriores deste arquivo mantêm o nome antigo como histórico.
+- 28/11/2026 — Tamanho padrão da janela de configurações: 960 × 735 px (escolhido pelo usuário).
 
 - 28/11/2026 — GPU % pelos contadores "GPU Engine" do Windows (PDH, sem dependência nova). Validação (c) da seção 5 do PROJETO: os contadores bastam, a LHM não é necessária para o GPU %; custo medido em ~8 MB e CPU desprezível.
 - 28/11/2026 — Temperatura da CPU só é pedida à LibreHardwareMonitor quando o app está como administrador (sem admin a leitura é impossível e a parte de CPU da LHM custava ~20 MB à toa). Sem admin o widget mostra "—".
