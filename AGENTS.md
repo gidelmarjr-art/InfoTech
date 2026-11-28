@@ -51,10 +51,14 @@ MonitorDesempenho/
 │  ├─ OverlayForm.cs  (widget flutuante)
 │  ├─ TrayController.cs
 │  ├─ SettingsWindow/ (janela de personalização; só usada no modo --settings)
-│  ├─ Sensors/        (CPU/RAM nativos; GPU e temperaturas via LHM sob demanda)
+│  ├─ Sensors/        (CPU/RAM nativos; GPU por PDH; temperaturas via LHM sob demanda)
 │  ├─ Settings/       (AppSettings, leitura/gravação do JSON, FileSystemWatcher)
+│  ├─ Rendering/      (WidgetRenderer: desenho do widget, usado também pela prévia)
+│  ├─ Ui/             (ícones Segoe Fluent, menu da bandeja, logo do app)
 │  ├─ Native/         (P/Invoke: NativeMethods.cs)
+│  ├─ Assets/         (app.ico, gerado por tools/gerar-icone.ps1)
 │  └─ app.manifest
+├─ tools/             (scripts auxiliares, ex.: gerar-icone.ps1)
 └─ MonitorDesempenho.sln
 ```
 

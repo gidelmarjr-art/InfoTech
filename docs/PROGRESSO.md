@@ -4,7 +4,7 @@ Memória compartilhada entre Claude, Codex e o usuário. **Todo agente deve ler 
 
 ## Estado atual
 
-- Fase atual: **Fases 2 e 3 — GPU e temperaturas** (implementadas na branch `claude/fase-2-3`; falta testar a temperatura da CPU como administrador). Pendente da Fase 1: teste com .NET Framework 4.8 (D-09).
+- Fase atual: **Fase 4 — Bandeja, configuração e janela de personalização** (implementada na branch `claude/fase-2-3`, junto com as Fases 2 e 3). Pendente: teste com .NET Framework 4.8 (D-09) e temperatura da CPU (depende do driver PawnIO).
 - Última fase concluída: nenhuma
 - Branch principal: `main`
 
@@ -14,15 +14,15 @@ Liste aqui o que cada agente está fazendo agora, para evitar que dois mexam nos
 
 | Agente | Branch | Tarefa | Arquivos que está editando |
 |---|---|---|---|
-| Claude | `claude/fase-2-3` | GPU % e temperaturas (Fases 2 e 3) | `Sensors/*`, `OverlayForm.cs`, `TrayController.cs`, `Program.cs`, `Native/NativeMethods.cs`, `.csproj` |
+| Claude | `claude/fase-2-3` | Fases 2, 3 e 4 (GPU, temperaturas, bandeja, janela de configurações) | quase todo `src/MonitorDesempenho/` |
 
 ## Próximos passos
 
-1. Testar "Reiniciar como administrador" e ver se a temperatura da CPU aparece (depende do driver PawnIO estar instalado; o app não instala drivers).
-2. Conferir se a leitura de temperatura da NVIDIA MX570 impede a GPU dedicada de dormir (consumo de bateria). Se impedir, avaliar ler só quando ela já estiver ativa.
-3. Conferir CPU %, GPU % e RAM % contra o Gerenciador de Tarefas.
-4. Teste de runtime da D-09 (.NET Framework 4.8). A LHM 0.9.6 tem versão net472, então o teste é viável.
-5. Fase 4: janela de configurações e `FileSystemWatcher` (o `SensorService.Configure` já aceita ligar/desligar em tempo real).
+1. **Temperatura da CPU:** o usuário instala o driver PawnIO (https://pawnio.eu) por conta própria e usa "Reiniciar como administrador". Este notebook (Core 5 120U) não tem nenhuma outra fonte: sem contadores térmicos do Windows (verificado em 28/11/2026).
+2. Iniciar já como administrador com o Windows (tarefa agendada, Fase 6), para a temperatura da CPU não depender de reiniciar pela bandeja.
+3. Conferir se a leitura de temperatura da NVIDIA MX570 impede a GPU dedicada de dormir (bateria).
+4. Testar "Sempre visível" clicando na barra de tarefas e com o menu Iniciar aberto.
+5. Teste de runtime da D-09 (.NET Framework 4.8).
 6. **O usuário escolhe o nome definitivo do projeto** (candidatos em `docs/PROJETO.md`, seção 15).
 
 ## Medições de memória
@@ -39,6 +39,8 @@ Preencher a partir da Fase 1. Use a coluna "Memória (conjunto de trabalho priva
 | 28/11/2026 | Claude | `claude/fase-2-3` | CPU + RAM + temperatura da GPU | 33,3 MB | LHM carregada só com GPU habilitada |
 | 28/11/2026 | Claude | `claude/fase-2-3` | Tudo ligado, LHM com CPU + GPU (antes do ajuste) | 53,7 MB | Acima da meta RNF-01 (40 MB); motivou o ajuste abaixo |
 | 28/11/2026 | Claude | `claude/fase-2-3` | Padrão (tudo ligado), sem administrador | 38,1 MB | Temperatura da CPU não é pedida à LHM sem admin; CPU do app 0,10% |
+| 28/11/2026 | Claude | `claude/fase-2-3` (Fase 4) | Padrão, sem admin, com bandeja nova, FileSystemWatcher e gancho de "sempre visível" | 38,5 MB | Igual à medição anterior (38,1 MB): os recursos da Fase 4 não pesaram no widget |
+| 28/11/2026 | Claude | `claude/fase-2-3` (logo + tema da janela) | Padrão, tudo ligado, sem admin | 38,4 MB | Leitura de 41,6 MB logo após abrir era aquecimento; estável em 38,4 MB. CPU + RAM + GPU %: 17,5 MB |
 
 Situações a medir: (1) widget só com CPU e RAM; (2) widget com temperaturas ligadas; (3) janela de personalização aberta e depois fechada. No teste da D-09, medir o esqueleto em .NET moderno e em .NET Framework 4.8.
 
@@ -55,9 +57,19 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 - 28/11/2026 — Temperatura da CPU só é pedida à LibreHardwareMonitor quando o app está como administrador (sem admin a leitura é impossível e a parte de CPU da LHM custava ~20 MB à toa). Sem admin o widget mostra "—".
 - 28/11/2026 — Dependência adicionada com aprovação do usuário: `LibreHardwareMonitorLib` 0.9.6 (traz HidSharp, System.Management, System.IO.Ports e outras como transitivas; só carregadas sob demanda).
 
+- 28/11/2026 — "Sempre visível" reforçado: além de `TopMost`, o widget usa `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)` (sem consulta periódica) e um `SetWindowPos(HWND_TOPMOST)` por leitura, para ficar acima da barra de tarefas. Opção `alwaysOnTop` no settings.json (padrão: ligada).
+- 28/11/2026 — Opacidade aplicada via `SetLayeredWindowAttributes` (mesmo mecanismo do modo travado), não por `Form.Opacity`, para as duas coisas funcionarem juntas.
+
+- 28/11/2026 — Logo do app: quadrado arredondado azul (cor de destaque) com linha de "pulso" branca. Gerado por código (`tools/gerar-icone.ps1` → `Assets/app.ico`, 16 a 256 px), sem editor de imagem. Usado no .exe, na bandeja e na janela de configurações.
+- 28/11/2026 — Tema da janela de configurações: claro, escuro ou "conforme o sistema" (padrão). Usa `Application.SetColorMode` (experimental no WinForms, WFO5001, suprimido com justificativa em `Program.cs`) para os controles nativos e uma paleta própria nos cartões. Trocar o tema recria a janela no mesmo lugar e na mesma seção, sem reiniciar o processo.
+
 ## Registro de trabalho
 
 Formato: `data — agente — o que mudou — o que falta`. Entradas mais recentes no topo.
+
+- 28/11/2026 — Claude — Ajustes pedidos pelo usuário: (1) janela de configurações com mais respiro nas bordas (padding 40 px) e sem rolagem horizontal (a largura dos cartões sempre desconta a barra vertical); (2) tema claro/escuro/sistema da janela (`SettingsTheme` com duas paletas, barra de título escura via DWM, nova opção em Aparência → "Tema desta janela"; testado nos dois temas e trocando pela própria janela); (3) logo do app na bandeja ("ícones ocultos"), no .exe e na janela (`Ui/AppIcon`, recurso embutido). Build Release: 0 avisos, 0 erros — Falta: nenhum commit feito; temperatura da CPU segue dependendo do PawnIO.
+
+- 28/11/2026 — Claude — Fase 4 (pedido do usuário): menu da bandeja no estilo Windows 11 (`Ui/FluentMenuRenderer`, ícones da fonte Segoe Fluent Icons em `Ui/FluentIcons`, cantos arredondados via DWM; novo item "Sempre visível"). Janela de configurações funcional: `SettingsWindow/` com menu lateral (`NavItem`), cartões (`SettingsCard`), interruptor (`ToggleSwitch`), prévia (`WidgetPreview`, valores de exemplo) e as seções Início, Métricas (ligar/desligar e ordenar, unidade da RAM), Aparência (layout, tema, cor de destaque, opacidade, tamanho do texto, compacto), Comportamento (sempre visível, travar, iniciar com o Windows via chave Run, intervalo, °C/°F, alerta de temperatura) e Sobre (estado do PawnIO, pasta das configurações). Gravação automática com atraso de 250 ms (`SettingsSession`), preservando a posição do widget. `--settings <secao>` abre direto numa seção; segunda abertura traz a janela existente para frente. Widget: desenho movido para `Rendering/WidgetRenderer` (compartilhado com a prévia), layout vertical, tema claro, alerta em vermelho, recarga em tempo real via `Settings/SettingsWatcher` (testado: tema, layout e unidade mudaram em ~1 s), opacidade. Build Release: 0 avisos, 0 erros — Falta: temperatura da CPU (precisa do PawnIO, que o app não instala), testar "sempre visível" manualmente, nenhum commit feito.
 
 - 28/11/2026 — Claude — Fases 2 e 3 na branch `claude/fase-2-3`. Novos: `Sensors/GpuUsageReader` (PDH, buffer nativo reaproveitado, sem strings por leitura; exigiu `AllowUnsafeBlocks`), `Sensors/ITemperatureSource` e `Sensors/LhmTemperatureSource` (único arquivo que usa a LHM; habilita só CPU/GPU; prefere a GPU dedicada), `MetricSource`. `SensorService` cria/descarta leitores na thread de fundo conforme `Configure(...)` e isola a criação da LHM num método sem inline. `SensorSnapshot` ganhou GPU % e temperaturas. `OverlayForm` agora monta os grupos pela ordem de `settings.Metrics` (`CPU 34% —  GPU 24% 67°  RAM 83%`), respeita `compact`, `temperatureUnit` (°C/°F), RAM em % ou GB e `accentColor`; posição salva agora é aceita sobre a barra de tarefas. Bandeja: "Reiniciar como administrador" (UAC; a nova instância espera a antiga liberar o mutex). Build Release: 0 avisos, 0 erros — Falta: testar elevação e temperatura da CPU (precisa do usuário aceitar o UAC), conferir efeito na bateria da GPU dedicada, nenhum commit feito.
 

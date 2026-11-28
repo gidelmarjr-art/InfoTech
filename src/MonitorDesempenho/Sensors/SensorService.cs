@@ -19,7 +19,7 @@ internal sealed class SensorService : IDisposable
     private readonly Timer _timer;
     private readonly object _stateLock = new();
     private readonly object _readLock = new();
-    private readonly int _intervalMs;
+    private volatile int _intervalMs;
 
     // Desejado (definido pela UI em Configure) e atual (só mexido dentro de _readLock).
     private volatile bool _wantGpuUsage;
@@ -52,6 +52,12 @@ internal sealed class SensorService : IDisposable
         _wantGpuUsage = gpuUsage;
         _wantCpuTemp = cpuTemperature;
         _wantGpuTemp = gpuTemperature;
+    }
+
+    /// <summary>Muda o intervalo (vale a partir da próxima leitura). Nunca abaixo de 1 segundo.</summary>
+    public void SetInterval(int intervalMs)
+    {
+        _intervalMs = Math.Max(AppSettings.MinUpdateIntervalMs, intervalMs);
     }
 
     public void Start()

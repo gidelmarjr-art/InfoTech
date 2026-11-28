@@ -3,12 +3,14 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
+using MonitorDesempenho.Native;
+using MonitorDesempenho.Ui;
 
 namespace MonitorDesempenho;
 
 /// <summary>
-/// Ícone da bandeja e menu de contexto (RF-06). O mesmo menu aparece ao clicar com o
-/// botão direito no widget. Fase 4: escolher métricas, iniciar com o Windows, reiniciar como administrador.
+/// Ícone da bandeja e menu de contexto (RF-06), no estilo escuro do Windows 11. O mesmo menu aparece
+/// ao clicar com o botão direito no widget.
 /// </summary>
 internal sealed class TrayController : IDisposable
 {
@@ -16,36 +18,53 @@ internal sealed class TrayController : IDisposable
     private readonly ContextMenuStrip _menu;
     private readonly ToolStripMenuItem _showItem;
     private readonly ToolStripMenuItem _lockItem;
+    private readonly ToolStripMenuItem _topMostItem;
     private readonly NotifyIcon _icon;
+    private readonly Icon _appIcon;
 
     public TrayController(OverlayForm overlay)
     {
         _overlay = overlay;
 
-        _showItem = new ToolStripMenuItem("Mostrar widget", null, (_, _) => ToggleOverlay());
-        _lockItem = new ToolStripMenuItem("Travar posição", null, (_, _) => _overlay.Locked = !_overlay.Locked);
+        _showItem = CreateItem("Mostrar widget", FluentIcons.Monitor, ToggleOverlay);
+        _lockItem = CreateItem("Travar posição", FluentIcons.Lock, () => _overlay.Locked = !_overlay.Locked);
+        _topMostItem = CreateItem("Sempre visível", FluentIcons.Pin, () => _overlay.AlwaysOnTop = !_overlay.AlwaysOnTop);
 
-        _menu = new ContextMenuStrip();
+        _menu = new ContextMenuStrip
+        {
+            Renderer = new FluentMenuRenderer(),
+            ShowImageMargin = true,
+            ShowCheckMargin = false,
+            ImageScalingSize = new Size(24, 24),
+            BackColor = FluentMenuRenderer.Background,
+            ForeColor = Color.White,
+            Font = new Font("Segoe UI", 10f),
+            Padding = new Padding(2, 6, 2, 6),
+        };
+
         _menu.Items.Add(_showItem);
         _menu.Items.Add(_lockItem);
+        _menu.Items.Add(_topMostItem);
         _menu.Items.Add(new ToolStripSeparator());
-        _menu.Items.Add(new ToolStripMenuItem("Configurar…", null, (_, _) => OpenSettings()));
-        _menu.Items.Add(new ToolStripSeparator());
+        _menu.Items.Add(CreateItem("Configurações", FluentIcons.Settings, OpenSettings));
 
         // D-05: o app abre sem administrador; a elevação é opcional e libera a temperatura da CPU.
         if (!Program.IsElevated)
         {
-            _menu.Items.Add(new ToolStripMenuItem("Reiniciar como administrador", null, (_, _) => RestartElevated()));
-            _menu.Items.Add(new ToolStripSeparator());
+            _menu.Items.Add(CreateItem("Reiniciar como administrador", FluentIcons.Admin, RestartElevated));
         }
 
-        _menu.Items.Add(new ToolStripMenuItem("Sair", null, (_, _) => _overlay.Close()));
+        _menu.Items.Add(new ToolStripSeparator());
+        _menu.Items.Add(CreateItem("Sair", FluentIcons.Power, () => _overlay.Close()));
         _menu.Opening += OnMenuOpening;
+        _menu.HandleCreated += OnMenuHandleCreated;
+
+        // Logo do app no tamanho dos ícones pequenos (bandeja), conforme o DPI.
+        _appIcon = AppIcon.Load(SystemInformation.SmallIconSize);
 
         _icon = new NotifyIcon
         {
-            // Ícone provisório; o ícone próprio entra na Fase 6.
-            Icon = SystemIcons.Application,
+            Icon = _appIcon,
             Text = "Monitor de Desempenho",
             ContextMenuStrip = _menu,
             Visible = true,
@@ -60,13 +79,35 @@ internal sealed class TrayController : IDisposable
         _icon.MouseClick -= OnIconMouseClick;
         _icon.Visible = false;
         _icon.Dispose();
+        _appIcon.Dispose();
+        _menu.Renderer = null;
         _menu.Dispose();
+    }
+
+    private static ToolStripMenuItem CreateItem(string text, string glyph, Action onClick) =>
+        new(text, null, (_, _) => onClick())
+        {
+            Tag = glyph,
+            // Altura parecida com a dos menus do Windows 11.
+            Padding = new Padding(0, 5, 0, 5),
+        };
+
+    private void OnMenuHandleCreated(object? sender, EventArgs e)
+    {
+        // Cantos arredondados e borda discreta, como os menus do Windows 11.
+        int corner = NativeMethods.DWMWCP_ROUND;
+        NativeMethods.DwmSetWindowAttribute(_menu.Handle, NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
+
+        Color border = FluentMenuRenderer.Border;
+        int colorRef = border.R | (border.G << 8) | (border.B << 16);
+        NativeMethods.DwmSetWindowAttribute(_menu.Handle, NativeMethods.DWMWA_BORDER_COLOR, ref colorRef, sizeof(int));
     }
 
     private void OnMenuOpening(object? sender, CancelEventArgs e)
     {
         _showItem.Checked = _overlay.Visible;
         _lockItem.Checked = _overlay.Locked;
+        _topMostItem.Checked = _overlay.AlwaysOnTop;
     }
 
     private void OnIconMouseClick(object? sender, MouseEventArgs e)

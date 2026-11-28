@@ -1,80 +1,62 @@
 using System;
-using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
-using System.Globalization;
 using System.Windows.Forms;
 using MonitorDesempenho.Native;
+using MonitorDesempenho.Rendering;
 using MonitorDesempenho.Sensors;
 using MonitorDesempenho.Settings;
 
 namespace MonitorDesempenho;
 
 /// <summary>
-/// Widget flutuante: sem borda, sempre no topo, arrastável. Desenha direto no formulário (GDI)
-/// e só redesenha quando algum valor exibido mudou (decisão D-10).
-/// Formato: <c>CPU 23% 54°   GPU 14% 48°   RAM 57%</c>, na ordem de <c>settings.Metrics</c>.
+/// Widget flutuante: sem borda, acima dos outros apps, arrastável. O conteúdo é desenhado pelo
+/// <see cref="WidgetRenderer"/> direto no formulário e só é redesenhado quando algo exibido mudou (D-10).
+/// Recarrega o settings.json quando a janela de configurações grava (RF-16).
 /// </summary>
 internal sealed class OverlayForm : Form
 {
-    private const string Unavailable = "—";
-    private const float BaseFontPx = 13f;
     private const int EdgeMargin = 16;
 
-    private static readonly Color BackgroundColor = Color.FromArgb(28, 28, 28);
-    private static readonly Color DefaultLabelColor = Color.FromArgb(0x4C, 0xC2, 0xFF);
-    private static readonly Color ValueColor = Color.FromArgb(240, 240, 240);
+    // Depois de gravar o próprio settings.json, ignora o aviso de mudança que isso gera.
+    private const int OwnWriteGraceMs = 1500;
 
-    private const TextFormatFlags LabelFlags =
-        TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Left;
-
-    private const TextFormatFlags ValueFlags =
-        TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Right;
-
-    private readonly AppSettings _settings;
     private readonly SensorService _sensors;
-    private readonly MetricGroup[] _groups;
-    private readonly bool _useFahrenheit;
-    private readonly Color _labelColor;
+    private readonly WidgetRenderer _renderer = new();
+    private readonly SettingsWatcher _watcher;
     private readonly object _snapshotLock = new();
     private readonly Action _applyLatestSnapshot;
+    private readonly NativeMethods.WinEventProc _foregroundChanged;
 
+    private AppSettings _settings;
     private SensorSnapshot _latestSnapshot;
-    private Font _labelFont = null!;
-    private Font _valueFont = null!;
+    private nint _foregroundHook;
+    private long _ignoreReloadUntil;
 
     public OverlayForm(AppSettings settings, SensorService sensors)
     {
         _settings = settings;
         _sensors = sensors;
         _applyLatestSnapshot = ApplyLatestSnapshot;
-        _useFahrenheit = string.Equals(settings.TemperatureUnit, "F", StringComparison.OrdinalIgnoreCase);
-        _labelColor = ParseColor(settings.AccentColor, DefaultLabelColor);
-        _groups = BuildGroups(settings);
+        _foregroundChanged = OnForegroundChanged; // mantido em campo para o GC não coletar o callback
 
         Text = "Monitor de Desempenho";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
-        TopMost = true;
+        TopMost = settings.AlwaysOnTop;
         MaximizeBox = false;
         MinimizeBox = false;
-        AutoScaleMode = AutoScaleMode.None; // a escala por DPI é feita manualmente em UpdateLayoutMetrics
-        BackColor = BackgroundColor;
+        AutoScaleMode = AutoScaleMode.None; // a escala por DPI é feita no WidgetRenderer
         DoubleBuffered = true;
 
-        CreateFonts();
-        UpdateLayoutMetrics();
+        ApplyRendererSettings();
         Location = ResolveStartLocation();
+        ConfigureSensors();
 
-        // Só liga os leitores caros (GPU, LibreHardwareMonitor) se o widget for exibir esses valores.
-        // Temperatura da CPU só com administrador: sem ele a leitura é impossível e a parte de CPU da
-        // LibreHardwareMonitor custaria ~20 MB à toa (medido em 28/11/2026). O valor aparece como "—".
-        _sensors.Configure(
-            gpuUsage: Shows(MetricSource.GpuUsage),
-            cpuTemperature: Shows(MetricSource.CpuTemp) && Program.IsElevated,
-            gpuTemperature: Shows(MetricSource.GpuTemp));
         _sensors.SnapshotReady += OnSnapshotReady;
+        _watcher = new SettingsWatcher(this);
+        _watcher.SettingsChanged += ReloadSettings;
     }
 
     /// <summary>Modo travado: o mouse atravessa o widget (RF-05).</summary>
@@ -91,8 +73,26 @@ internal sealed class OverlayForm : Form
             }
 
             _settings.Locked = value;
-            ApplyClickThrough();
-            SettingsStore.Save(_settings);
+            ApplyWindowStyle();
+            SaveSettings();
+        }
+    }
+
+    /// <summary>Mantém o widget acima de outros apps, inclusive da barra de tarefas.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool AlwaysOnTop
+    {
+        get => _settings.AlwaysOnTop;
+        set
+        {
+            if (_settings.AlwaysOnTop == value)
+            {
+                return;
+            }
+
+            _settings.AlwaysOnTop = value;
+            ApplyTopMost();
+            SaveSettings();
         }
     }
 
@@ -117,7 +117,8 @@ internal sealed class OverlayForm : Form
         int corner = NativeMethods.DWMWCP_ROUND;
         NativeMethods.DwmSetWindowAttribute(Handle, NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
 
-        ApplyClickThrough();
+        ApplyWindowStyle();
+        ApplyTopMost();
     }
 
     protected override void OnVisibleChanged(EventArgs e)
@@ -128,6 +129,7 @@ internal sealed class OverlayForm : Form
         if (Visible)
         {
             _sensors.Start();
+            BringToTopMost();
         }
         else
         {
@@ -138,9 +140,7 @@ internal sealed class OverlayForm : Form
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
         base.OnDpiChanged(e);
-        CreateFonts();
-        UpdateLayoutMetrics();
-        Invalidate();
+        ApplyRendererSettings();
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
@@ -158,23 +158,15 @@ internal sealed class OverlayForm : Form
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        // Nada é alocado aqui: fontes, cores e textos são reaproveitados.
-        foreach (MetricGroup group in _groups)
-        {
-            TextRenderer.DrawText(e.Graphics, group.Label, _labelFont, group.LabelBounds, _labelColor, LabelFlags);
-
-            foreach (ValueCell cell in group.Cells)
-            {
-                TextRenderer.DrawText(
-                    e.Graphics, cell.Text.AsSpan(0, cell.TextLength), _valueFont, cell.Bounds, ValueColor, ValueFlags);
-            }
-        }
+        _renderer.Paint(e.Graphics, Point.Empty);
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         _sensors.SnapshotReady -= OnSnapshotReady;
         _sensors.Stop();
+        _watcher.SettingsChanged -= ReloadSettings;
+        RemoveForegroundHook();
         SavePosition();
         base.OnFormClosed(e);
     }
@@ -183,92 +175,64 @@ internal sealed class OverlayForm : Form
     {
         if (disposing)
         {
-            _labelFont?.Dispose();
-            _valueFont?.Dispose();
+            _watcher.Dispose();
+            _renderer.Dispose();
         }
 
+        RemoveForegroundHook();
         base.Dispose(disposing);
     }
 
-    /// <summary>Monta os grupos (CPU, GPU, RAM) na ordem das métricas ligadas. Só na abertura.</summary>
-    private static MetricGroup[] BuildGroups(AppSettings settings)
+    /// <summary>Configurações mudaram no disco (gravadas pela janela de personalização).</summary>
+    private void ReloadSettings()
     {
-        var groups = new List<MetricGroup>(3);
-
-        foreach (MetricSetting metric in settings.Metrics)
+        if (Environment.TickCount64 < _ignoreReloadUntil)
         {
-            if (metric is null || !metric.Enabled || ToSource(metric, settings.Compact) is not MetricSource source)
-            {
-                continue;
-            }
-
-            string label = GroupLabel(source);
-            MetricGroup? group = groups.Find(g => g.Label == label);
-            if (group is null)
-            {
-                group = new MetricGroup(label);
-                groups.Add(group);
-            }
-
-            group.Add(new ValueCell(source));
+            return;
         }
 
-        if (groups.Count == 0)
-        {
-            // Nenhuma métrica ligada: mostra pelo menos a CPU, para o widget não sumir.
-            var fallback = new MetricGroup("CPU");
-            fallback.Add(new ValueCell(MetricSource.CpuUsage));
-            groups.Add(fallback);
-        }
+        AppSettings loaded = SettingsStore.Load();
 
-        return groups.ToArray();
+        // A posição pertence ao widget: mantém a atual.
+        loaded.WindowX = Left;
+        loaded.WindowY = Top;
+        _settings = loaded;
+
+        ApplyRendererSettings();
+        ApplyWindowStyle();
+        ApplyTopMost();
+        ConfigureSensors();
+        _sensors.SetInterval(loaded.UpdateIntervalMs);
+        ApplyLatestSnapshot();
     }
 
-    private static MetricSource? ToSource(MetricSetting metric, bool compact) => metric.Id switch
+    /// <summary>Reconfigura o desenho (métricas, tema, fonte, layout) e ajusta o tamanho da janela.</summary>
+    private void ApplyRendererSettings()
     {
-        MetricIds.CpuUsage => MetricSource.CpuUsage,
-        MetricIds.GpuUsage => MetricSource.GpuUsage,
-        // Modo compacto: só porcentagens.
-        MetricIds.CpuTemp => compact ? null : MetricSource.CpuTemp,
-        MetricIds.GpuTemp => compact ? null : MetricSource.GpuTemp,
-        MetricIds.RamUsage => string.Equals(metric.Unit, MetricSetting.UnitGigabytes, StringComparison.OrdinalIgnoreCase)
-            ? MetricSource.RamGigabytes
-            : MetricSource.RamPercent,
-        _ => null,
-    };
+        _renderer.Configure(_settings, DeviceDpi);
+        BackColor = _renderer.BackgroundColor;
+        ClientSize = _renderer.Size;
 
-    private static string GroupLabel(MetricSource source) => source switch
-    {
-        MetricSource.CpuUsage or MetricSource.CpuTemp => "CPU",
-        MetricSource.GpuUsage or MetricSource.GpuTemp => "GPU",
-        _ => "RAM",
-    };
-
-    private static Color ParseColor(string? hex, Color fallback)
-    {
-        if (hex is { Length: 7 } && hex[0] == '#'
-            && int.TryParse(hex.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int rgb))
+        // Os valores voltam para "—" ao reconfigurar; reaplica a última leitura.
+        SensorSnapshot snapshot;
+        lock (_snapshotLock)
         {
-            return Color.FromArgb(255, (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+            snapshot = _latestSnapshot;
         }
 
-        return fallback;
+        _renderer.Update(snapshot);
+        Invalidate();
     }
 
-    private bool Shows(MetricSource source)
+    private void ConfigureSensors()
     {
-        foreach (MetricGroup group in _groups)
-        {
-            foreach (ValueCell cell in group.Cells)
-            {
-                if (cell.Source == source)
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        // Só liga os leitores caros (GPU, LibreHardwareMonitor) se o widget for exibir esses valores.
+        // Temperatura da CPU só com administrador: sem ele a leitura é impossível e a parte de CPU da
+        // LibreHardwareMonitor custaria ~20 MB à toa (medido em 28/11/2026). O valor aparece como "—".
+        _sensors.Configure(
+            gpuUsage: _renderer.Shows(MetricSource.GpuUsage),
+            cpuTemperature: _renderer.Shows(MetricSource.CpuTemp) && Program.IsElevated,
+            gpuTemperature: _renderer.Shows(MetricSource.GpuTemp));
     }
 
     /// <summary>Chamado na thread de fundo do <see cref="SensorService"/>.</summary>
@@ -303,94 +267,15 @@ internal sealed class OverlayForm : Form
             snapshot = _latestSnapshot;
         }
 
-        bool changed = false;
-        foreach (MetricGroup group in _groups)
-        {
-            foreach (ValueCell cell in group.Cells)
-            {
-                changed |= cell.SetValue(ToDisplayValue(cell.Source, snapshot));
-            }
-        }
-
         // Regra 6: só redesenha quando algo exibido mudou.
-        if (changed)
+        if (_renderer.Update(snapshot))
         {
             Invalidate();
         }
-    }
 
-    /// <summary>Converte a leitura no inteiro exibido (porcentagem, graus ou décimos de GB).</summary>
-    private int ToDisplayValue(MetricSource source, in SensorSnapshot snapshot) => source switch
-    {
-        MetricSource.CpuUsage => Round(snapshot.CpuPercent),
-        MetricSource.GpuUsage => Round(snapshot.GpuPercent),
-        MetricSource.RamPercent => Round(snapshot.RamPercent),
-        MetricSource.RamGigabytes => Round(snapshot.RamUsedGb * 10f),
-        MetricSource.CpuTemp => Round(ToUnit(snapshot.CpuTempC)),
-        MetricSource.GpuTemp => Round(ToUnit(snapshot.GpuTempC)),
-        _ => ValueCell.NoValue,
-    };
-
-    private float? ToUnit(float? celsius) => _useFahrenheit ? (celsius * 9f / 5f) + 32f : celsius;
-
-    private static int Round(float? value) =>
-        value.HasValue ? (int)MathF.Round(value.Value) : ValueCell.NoValue;
-
-    private void CreateFonts()
-    {
-        _labelFont?.Dispose();
-        _valueFont?.Dispose();
-
-        float scale = DeviceDpi / 96f * (float)_settings.FontScale;
-        _labelFont = new Font("Segoe UI", BaseFontPx * scale, FontStyle.Regular, GraphicsUnit.Pixel);
-        _valueFont = new Font("Segoe UI Semibold", BaseFontPx * scale, FontStyle.Regular, GraphicsUnit.Pixel);
-    }
-
-    /// <summary>
-    /// Calcula posições e tamanho uma única vez (e ao mudar de DPI). Cada valor ocupa a largura do seu
-    /// maior texto possível ("100%", "100°"...), então o widget não muda de tamanho a cada leitura.
-    /// </summary>
-    private void UpdateLayoutMetrics()
-    {
-        float scale = DeviceDpi / 96f;
-        int padX = (int)(12 * scale);
-        int padY = (int)(6 * scale);
-        int labelGap = (int)(5 * scale);
-        int cellGap = (int)(7 * scale);
-        int groupGap = (int)(16 * scale);
-
-        Size proposed = new(int.MaxValue, int.MaxValue);
-        int height = TextRenderer.MeasureText("CPU", _labelFont, proposed, LabelFlags).Height;
-        height = Math.Max(height, TextRenderer.MeasureText("100%", _valueFont, proposed, ValueFlags).Height);
-
-        int x = padX;
-        for (int g = 0; g < _groups.Length; g++)
-        {
-            MetricGroup group = _groups[g];
-            int labelWidth = TextRenderer.MeasureText(group.Label, _labelFont, proposed, LabelFlags).Width;
-            group.LabelBounds = new Rectangle(x, padY, labelWidth, height);
-            x += labelWidth + labelGap;
-
-            for (int c = 0; c < group.Cells.Length; c++)
-            {
-                ValueCell cell = group.Cells[c];
-                int width = TextRenderer.MeasureText(cell.WidestText, _valueFont, proposed, ValueFlags).Width;
-                cell.Bounds = new Rectangle(x, padY, width, height);
-                x += width;
-
-                if (c < group.Cells.Length - 1)
-                {
-                    x += cellGap;
-                }
-            }
-
-            if (g < _groups.Length - 1)
-            {
-                x += groupGap;
-            }
-        }
-
-        ClientSize = new Size(x + padX, height + (padY * 2));
+        // Reforço barato (uma chamada por segundo) para casos em que nenhum app novo vem para frente,
+        // como a barra de tarefas se reerguendo ao passar o mouse.
+        BringToTopMost();
     }
 
     private Point ResolveStartLocation()
@@ -422,137 +307,93 @@ internal sealed class OverlayForm : Form
 
         _settings.WindowX = Left;
         _settings.WindowY = Top;
+        SaveSettings();
+    }
+
+    private void SaveSettings()
+    {
+        _ignoreReloadUntil = Environment.TickCount64 + OwnWriteGraceMs;
         SettingsStore.Save(_settings);
     }
 
-    private void ApplyClickThrough()
+    /// <summary>Aplica modo travado (click-through) e opacidade. Ambos exigem janela "layered".</summary>
+    private void ApplyWindowStyle()
     {
         if (!IsHandleCreated)
         {
             return;
         }
 
-        nint exStyle = NativeMethods.GetWindowLongPtr(Handle, NativeMethods.GWL_EXSTYLE);
-        const nint clickThrough = NativeMethods.WS_EX_TRANSPARENT | NativeMethods.WS_EX_LAYERED;
+        bool locked = _settings.Locked;
+        byte alpha = (byte)Math.Round(Math.Clamp(_settings.Opacity, 0.2, 1.0) * 255);
+        bool layered = locked || alpha < 255;
 
-        if (_settings.Locked)
+        nint exStyle = NativeMethods.GetWindowLongPtr(Handle, NativeMethods.GWL_EXSTYLE);
+        exStyle = locked ? exStyle | NativeMethods.WS_EX_TRANSPARENT : exStyle & ~(nint)NativeMethods.WS_EX_TRANSPARENT;
+        exStyle = layered ? exStyle | NativeMethods.WS_EX_LAYERED : exStyle & ~(nint)NativeMethods.WS_EX_LAYERED;
+        NativeMethods.SetWindowLongPtr(Handle, NativeMethods.GWL_EXSTYLE, exStyle);
+
+        if (layered)
         {
-            NativeMethods.SetWindowLongPtr(Handle, NativeMethods.GWL_EXSTYLE, exStyle | clickThrough);
-            // Uma janela "layered" sem atributos fica invisível: define opacidade total.
-            NativeMethods.SetLayeredWindowAttributes(Handle, 0, 255, NativeMethods.LWA_ALPHA);
-        }
-        else
-        {
-            NativeMethods.SetWindowLongPtr(Handle, NativeMethods.GWL_EXSTYLE, exStyle & ~clickThrough);
+            // Uma janela "layered" sem atributos fica invisível: sempre define a opacidade.
+            NativeMethods.SetLayeredWindowAttributes(Handle, 0, alpha, NativeMethods.LWA_ALPHA);
         }
 
         Invalidate();
     }
 
-    /// <summary>Um grupo do widget: rótulo ("CPU") e seus valores (uso, temperatura).</summary>
-    private sealed class MetricGroup
+    private void ApplyTopMost()
     {
-        private ValueCell[] _cells = [];
+        TopMost = _settings.AlwaysOnTop;
 
-        public MetricGroup(string label)
+        if (_settings.AlwaysOnTop && IsHandleCreated && _foregroundHook == 0)
         {
-            Label = label;
+            // Quando qualquer app (ou a barra de tarefas) vem para frente, o widget volta para cima.
+            _foregroundHook = NativeMethods.SetWinEventHook(
+                NativeMethods.EVENT_SYSTEM_FOREGROUND,
+                NativeMethods.EVENT_SYSTEM_FOREGROUND,
+                0,
+                _foregroundChanged,
+                0,
+                0,
+                NativeMethods.WINEVENT_OUTOFCONTEXT | NativeMethods.WINEVENT_SKIPOWNPROCESS);
+            BringToTopMost();
         }
-
-        public string Label { get; }
-
-        public ValueCell[] Cells => _cells;
-
-        public Rectangle LabelBounds { get; set; }
-
-        public void Add(ValueCell cell)
+        else if (!_settings.AlwaysOnTop)
         {
-            foreach (ValueCell existing in _cells)
-            {
-                if (existing.Source == cell.Source)
-                {
-                    return; // métrica repetida no JSON
-                }
-            }
-
-            Array.Resize(ref _cells, _cells.Length + 1);
-            _cells[^1] = cell;
+            RemoveForegroundHook();
         }
     }
 
-    /// <summary>Um valor exibido: texto num buffer reaproveitado e sua posição.</summary>
-    private sealed class ValueCell
+    private void RemoveForegroundHook()
     {
-        public const int NoValue = int.MinValue;
-
-        public ValueCell(MetricSource source)
+        if (_foregroundHook != 0)
         {
-            Source = source;
-            WidestText = source switch
-            {
-                MetricSource.CpuTemp or MetricSource.GpuTemp => "100°",
-                MetricSource.RamGigabytes => "88.8 GB",
-                _ => "100%",
-            };
-            TextLength = Format(Text, NoValue);
+            NativeMethods.UnhookWinEvent(_foregroundHook);
+            _foregroundHook = 0;
+        }
+    }
+
+    private void OnForegroundChanged(
+        nint hook, uint eventType, nint hwnd, int idObject, int idChild, uint eventThread, uint eventTime)
+    {
+        BringToTopMost();
+    }
+
+    private void BringToTopMost()
+    {
+        if (!_settings.AlwaysOnTop || !IsHandleCreated || !Visible)
+        {
+            return;
         }
 
-        public MetricSource Source { get; }
-
-        /// <summary>Maior texto possível, usado para fixar a largura.</summary>
-        public string WidestText { get; }
-
-        public char[] Text { get; } = new char[16];
-
-        public int TextLength { get; private set; }
-
-        public int Value { get; private set; } = NoValue;
-
-        public Rectangle Bounds { get; set; }
-
-        /// <summary>Atualiza o valor; retorna verdadeiro só se o texto exibido mudou.</summary>
-        public bool SetValue(int value)
-        {
-            if (value == Value)
-            {
-                return false;
-            }
-
-            Value = value;
-            TextLength = Format(Text, value);
-            return true;
-        }
-
-        // Formatação manual e invariável (InvariantGlobalization ligado), sem alocar strings.
-        private int Format(Span<char> destination, int value)
-        {
-            if (value == NoValue)
-            {
-                Unavailable.AsSpan().CopyTo(destination);
-                return Unavailable.Length;
-            }
-
-            int written;
-            switch (Source)
-            {
-                case MetricSource.CpuTemp or MetricSource.GpuTemp:
-                    value.TryFormat(destination, out written, default, CultureInfo.InvariantCulture);
-                    destination[written++] = '°';
-                    return written;
-
-                case MetricSource.RamGigabytes:
-                    // value está em décimos de GB: 123 → "12.3 GB".
-                    (value / 10).TryFormat(destination, out written, default, CultureInfo.InvariantCulture);
-                    destination[written++] = '.';
-                    destination[written++] = (char)('0' + (value % 10));
-                    " GB".AsSpan().CopyTo(destination.Slice(written));
-                    return written + 3;
-
-                default:
-                    value.TryFormat(destination, out written, default, CultureInfo.InvariantCulture);
-                    destination[written++] = '%';
-                    return written;
-            }
-        }
+        NativeMethods.SetWindowPos(
+            Handle,
+            NativeMethods.HWND_TOPMOST,
+            0,
+            0,
+            0,
+            0,
+            NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOOWNERZORDER);
     }
 }

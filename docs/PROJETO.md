@@ -196,11 +196,13 @@ Regra: se uma leitura falhar ou não existir, o campo mostra `—`. Nunca exibir
   "alerts": { "tempWarnC": 80 },
   "compact": false,
   "startWithWindows": false,
+  "alwaysOnTop": true,
+  "settingsWindowTheme": "system",
   "updateIntervalMs": 1000
 }
 ```
 
-A **ordem** do array `metrics` é a ordem exibida no widget. O widget só carrega a LHM se algum item de temperatura (ou, se for o caso, de GPU) estiver com `enabled: true`.
+`alwaysOnTop` (adicionado em 28/11/2026): mantém o widget acima de outros apps, inclusive da barra de tarefas. `settingsWindowTheme` (adicionado em 28/11/2026): tema da janela de configurações, `system` (padrão, segue o Windows), `light` ou `dark`. A **ordem** do array `metrics` é a ordem exibida no widget. O widget só carrega a LHM se algum item de temperatura (ou, se for o caso, de GPU) estiver com `enabled: true`.
 
 Se o arquivo não existir ou estiver corrompido, usar os valores padrão sem travar o app. Gravar sempre de forma segura (escrever em arquivo temporário e substituir), porque o widget pode estar lendo ao mesmo tempo que o painel grava.
 

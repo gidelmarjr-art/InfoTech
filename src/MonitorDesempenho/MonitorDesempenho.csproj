@@ -12,6 +12,8 @@
     <RootNamespace>MonitorDesempenho</RootNamespace>
     <AssemblyName>MonitorDesempenho</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Logo do app (gerado por tools/gerar-icone.ps1): ícone do .exe. -->
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Product>Monitor de Desempenho</Product>
     <Description>Widget flutuante e leve de desempenho (CPU, RAM e GPU) para Windows 11.</Description>
     <Version>0.1.0</Version>
@@ -28,6 +30,11 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>   <!-- evita thread extra de coleta -->
     <InvariantGlobalization>true</InvariantGlobalization>               <!-- não carrega dados de cultura -->
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Mesmo logo embutido para a bandeja e a janela de configurações (Ui/AppIcon.cs). -->
+    <EmbeddedResource Include="Assets\app.ico" LogicalName="MonitorDesempenho.app.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Temperaturas (D-03). Só é carregada na memória se alguma temperatura estiver ligada:

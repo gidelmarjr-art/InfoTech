@@ -39,6 +39,12 @@ internal sealed class AppSettings
 
     public bool StartWithWindows { get; set; }
 
+    /// <summary>Mantém o widget acima de outros apps, inclusive da barra de tarefas.</summary>
+    public bool AlwaysOnTop { get; set; } = true;
+
+    /// <summary>Tema da janela de configurações: "system" (padrão, segue o Windows), "light" ou "dark".</summary>
+    public string SettingsWindowTheme { get; set; } = "system";
+
     public int UpdateIntervalMs { get; set; } = MinUpdateIntervalMs;
 
     public static List<MetricSetting> CreateDefaultMetrics() =>
@@ -69,10 +75,28 @@ internal sealed class AppSettings
         }
 
         Metrics ??= CreateDefaultMetrics();
+        Metrics.RemoveAll(m => m is null || string.IsNullOrEmpty(m.Id));
+
+        // Garante que todas as métricas existam na lista (as que faltarem entram desligadas, no fim).
+        foreach (MetricSetting defaults in CreateDefaultMetrics())
+        {
+            if (!Metrics.Exists(m => m.Id == defaults.Id))
+            {
+                defaults.Enabled = false;
+                Metrics.Add(defaults);
+            }
+        }
+
         Alerts ??= new AlertSettings();
+        if (Alerts.TempWarnC is < 40 or > 110)
+        {
+            Alerts.TempWarnC = 80;
+        }
+
         Layout ??= "horizontal";
         Theme ??= "dark";
         AccentColor ??= "#4CC2FF";
         TemperatureUnit ??= "C";
+        SettingsWindowTheme ??= "system";
     }
 }

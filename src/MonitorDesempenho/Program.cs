@@ -1,7 +1,9 @@
 using System;
+using System.Drawing;
 using System.Security.Principal;
 using System.Threading;
 using System.Windows.Forms;
+using MonitorDesempenho.Native;
 using MonitorDesempenho.Sensors;
 using MonitorDesempenho.Settings;
 using MonitorDesempenho.SettingsWindow;
@@ -34,10 +36,15 @@ internal static class Program
         bool settingsMode = string.Equals(mode, SettingsArgument, StringComparison.OrdinalIgnoreCase);
         bool restarting = string.Equals(mode, ElevatedRestartArgument, StringComparison.OrdinalIgnoreCase);
 
-        // RF-09: uma instância por modo. Fase 4: trazer a janela existente para frente.
+        // RF-09: uma instância por modo.
         using var mutex = new Mutex(true, settingsMode ? SettingsMutexName : WidgetMutexName, out bool createdNew);
         if (!createdNew && !(restarting && WaitForPreviousInstance(mutex)))
         {
+            if (settingsMode)
+            {
+                BringExistingSettingsToFront();
+            }
+
             return 0;
         }
 
@@ -47,7 +54,7 @@ internal static class Program
 
         if (settingsMode)
         {
-            RunSettings();
+            RunSettings(args.Length > 1 ? args[1] : null);
         }
         else
         {
@@ -68,10 +75,59 @@ internal static class Program
         Application.Run(overlay);
     }
 
-    private static void RunSettings()
+    /// <summary>
+    /// Abre a janela de configurações no tema escolhido. Se o usuário trocar o tema, a janela fecha e é
+    /// recriada no mesmo lugar (as cores dos controles nativos só mudam em janelas novas).
+    /// </summary>
+    private static void RunSettings(string? section)
     {
-        using var window = new SettingsForm();
-        Application.Run(window);
+        int initialSection = SettingsForm.ParseSection(section);
+        Rectangle? bounds = null;
+
+        while (true)
+        {
+            bool dark = SettingsTheme.ResolveDark(SettingsStore.Load().SettingsWindowTheme);
+            SettingsTheme.Apply(dark);
+            ApplyNativeColorMode(dark);
+
+            using var window = new SettingsForm(initialSection);
+            if (bounds is Rectangle previous)
+            {
+                window.StartPosition = FormStartPosition.Manual;
+                window.Bounds = previous;
+            }
+
+            Application.Run(window);
+
+            if (!window.RestartRequested)
+            {
+                return;
+            }
+
+            initialSection = window.CurrentSection;
+            bounds = window.Bounds;
+        }
+    }
+
+    /// <summary>Tema claro/escuro dos controles nativos (listas, botões, barras de rolagem).</summary>
+    private static void ApplyNativeColorMode(bool dark)
+    {
+        // WFO5001: o modo escuro do Windows Forms ainda é marcado como experimental. Usado só na janela de
+        // configurações; se algo não ficar perfeito, o pior caso é um controle com cor fora do tema.
+#pragma warning disable WFO5001
+        Application.SetColorMode(dark ? SystemColorMode.Dark : SystemColorMode.Classic);
+#pragma warning restore WFO5001
+    }
+
+    /// <summary>A janela de configurações já está aberta: traz ela para frente em vez de abrir outra.</summary>
+    private static void BringExistingSettingsToFront()
+    {
+        nint window = NativeMethods.FindWindow(null, SettingsForm.WindowTitle);
+        if (window != 0)
+        {
+            NativeMethods.ShowWindow(window, NativeMethods.SW_RESTORE);
+            NativeMethods.SetForegroundWindow(window);
+        }
     }
 
     /// <summary>Espera a instância anterior encerrar e liberar o mutex.</summary>
