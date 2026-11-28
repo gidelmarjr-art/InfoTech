@@ -31,6 +31,14 @@ internal sealed class TrayController : IDisposable
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add(new ToolStripMenuItem("Configurar…", null, (_, _) => OpenSettings()));
         _menu.Items.Add(new ToolStripSeparator());
+
+        // D-05: o app abre sem administrador; a elevação é opcional e libera a temperatura da CPU.
+        if (!Program.IsElevated)
+        {
+            _menu.Items.Add(new ToolStripMenuItem("Reiniciar como administrador", null, (_, _) => RestartElevated()));
+            _menu.Items.Add(new ToolStripSeparator());
+        }
+
         _menu.Items.Add(new ToolStripMenuItem("Sair", null, (_, _) => _overlay.Close()));
         _menu.Opening += OnMenuOpening;
 
@@ -70,6 +78,35 @@ internal sealed class TrayController : IDisposable
     }
 
     private void ToggleOverlay() => _overlay.Visible = !_overlay.Visible;
+
+    /// <summary>
+    /// Relança o app com elevação (UAC). Se o usuário cancelar, nada muda. Se aceitar, este processo
+    /// fecha e o novo espera ele sair para assumir a instância única.
+    /// </summary>
+    private void RestartElevated()
+    {
+        string? exePath = Environment.ProcessPath;
+        if (exePath is null)
+        {
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(exePath, Program.ElevatedRestartArgument)
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+            })?.Dispose();
+        }
+        catch (Win32Exception)
+        {
+            // O usuário cancelou o aviso do UAC: continua sem administrador.
+            return;
+        }
+
+        _overlay.Close();
+    }
 
     /// <summary>Abre a janela de personalização em outro processo (decisão D-07).</summary>
     private static void OpenSettings()
