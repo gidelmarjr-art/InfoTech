@@ -26,7 +26,7 @@ internal sealed class TrayController : IDisposable
     {
         _overlay = overlay;
 
-        _showItem = CreateItem("Mostrar widget", FluentIcons.Monitor, ToggleOverlay);
+        _showItem = CreateItem("Ocultar widget", FluentIcons.Hide, ToggleOverlay);
         _lockItem = CreateItem("Travar posição", FluentIcons.Lock, () => _overlay.Locked = !_overlay.Locked);
         _topMostItem = CreateItem("Sempre visível", FluentIcons.Pin, () => _overlay.AlwaysOnTop = !_overlay.AlwaysOnTop);
 
@@ -72,11 +72,13 @@ internal sealed class TrayController : IDisposable
         _icon.MouseClick += OnIconMouseClick;
 
         _overlay.ContextMenuStrip = _menu;
+        _overlay.VisibleChanged += OnOverlayVisibleChanged;
     }
 
     public void Dispose()
     {
         _icon.MouseClick -= OnIconMouseClick;
+        _overlay.VisibleChanged -= OnOverlayVisibleChanged;
         _icon.Visible = false;
         _icon.Dispose();
         _appIcon.Dispose();
@@ -105,17 +107,29 @@ internal sealed class TrayController : IDisposable
 
     private void OnMenuOpening(object? sender, CancelEventArgs e)
     {
-        _showItem.Checked = _overlay.Visible;
+        // Texto e ícone dizem o que o clique vai fazer (em vez de uma marca que confundia).
+        bool visible = _overlay.Visible;
+        _showItem.Text = visible ? "Ocultar widget" : "Mostrar widget";
+        _showItem.Tag = visible ? FluentIcons.Hide : FluentIcons.View;
         _lockItem.Checked = _overlay.Locked;
         _topMostItem.Checked = _overlay.AlwaysOnTop;
     }
 
     private void OnIconMouseClick(object? sender, MouseEventArgs e)
     {
+        // Clique esquerdo no ícone (inclusive em "ícones ocultos") só MOSTRA o widget; nunca esconde.
+        // Antes alternava, e um clique com o widget já visível o escondia sem querer.
         if (e.Button == MouseButtons.Left)
         {
-            ToggleOverlay();
+            _overlay.ShowWidget();
         }
+    }
+
+    private void OnOverlayVisibleChanged(object? sender, EventArgs e)
+    {
+        _icon.Text = _overlay.Visible
+            ? "Monitor de Desempenho"
+            : "Monitor de Desempenho (oculto, clique para mostrar)";
     }
 
     private void ToggleOverlay() => _overlay.Visible = !_overlay.Visible;

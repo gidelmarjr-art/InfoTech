@@ -26,6 +26,12 @@ internal static class Program
     private const string SettingsMutexName = @"Local\MonitorDesempenho.Settings";
     private static readonly TimeSpan RestartWait = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// Mensagem que uma segunda cópia do app manda ao widget já aberto para ele reaparecer
+    /// (ex.: abrir o app de novo enquanto o widget está oculto).
+    /// </summary>
+    public static uint ShowWidgetMessage { get; } = NativeMethods.RegisterWindowMessage("MonitorDesempenho.ShowWidget");
+
     /// <summary>Verdadeiro se o processo está rodando como administrador.</summary>
     public static bool IsElevated { get; } = CheckElevated();
 
@@ -43,6 +49,10 @@ internal static class Program
             if (settingsMode)
             {
                 BringExistingSettingsToFront();
+            }
+            else
+            {
+                ShowExistingWidget();
             }
 
             return 0;
@@ -117,6 +127,16 @@ internal static class Program
 #pragma warning disable WFO5001
         Application.SetColorMode(dark ? SystemColorMode.Dark : SystemColorMode.Classic);
 #pragma warning restore WFO5001
+    }
+
+    /// <summary>O widget já está rodando: pede para ele aparecer (caso esteja oculto) em vez de não fazer nada.</summary>
+    private static void ShowExistingWidget()
+    {
+        nint window = NativeMethods.FindWindow(null, OverlayForm.WindowTitle);
+        if (window != 0)
+        {
+            NativeMethods.PostMessage(window, ShowWidgetMessage, 0, 0);
+        }
     }
 
     /// <summary>A janela de configurações já está aberta: traz ela para frente em vez de abrir outra.</summary>

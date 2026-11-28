@@ -31,6 +31,7 @@ internal static class NativeMethods
     internal const uint WINEVENT_SKIPOWNPROCESS = 0x0002;
 
     internal const int SW_RESTORE = 9;
+    internal const uint MSGFLT_ALLOW = 1;
     internal const int DWMWCP_ROUNDSMALL = 3;
     internal const int DWMWA_BORDER_COLOR = 34;
     internal const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
@@ -130,6 +131,19 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool SetForegroundWindow(nint hWnd);
+
+    /// <summary>Mensagem própria do app, com número único no sistema (usada para "mostrar o widget").</summary>
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "RegisterWindowMessageW")]
+    internal static extern uint RegisterWindowMessage(string message);
+
+    [DllImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool PostMessage(nint hWnd, uint msg, nint wParam, nint lParam);
+
+    /// <summary>Permite que um processo sem administrador mande a mensagem ao widget elevado.</summary>
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool ChangeWindowMessageFilterEx(nint hWnd, uint msg, uint action, nint changeFilterStruct);
 
     [DllImport("pdh.dll", CharSet = CharSet.Unicode, EntryPoint = "PdhOpenQueryW")]
     internal static extern uint PdhOpenQuery(string? dataSource, nint userData, out nint query);

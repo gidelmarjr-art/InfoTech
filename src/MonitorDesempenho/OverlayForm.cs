@@ -16,6 +16,9 @@ namespace MonitorDesempenho;
 /// </summary>
 internal sealed class OverlayForm : Form
 {
+    /// <summary>Título (invisível) usado para a segunda cópia do app encontrar o widget.</summary>
+    public const string WindowTitle = "Monitor de Desempenho";
+
     private const int EdgeMargin = 16;
 
     // Depois de gravar o próprio settings.json, ignora o aviso de mudança que isso gera.
@@ -40,7 +43,7 @@ internal sealed class OverlayForm : Form
         _applyLatestSnapshot = ApplyLatestSnapshot;
         _foregroundChanged = OnForegroundChanged; // mantido em campo para o GC não coletar o callback
 
-        Text = "Monitor de Desempenho";
+        Text = WindowTitle;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
@@ -96,6 +99,17 @@ internal sealed class OverlayForm : Form
         }
     }
 
+    /// <summary>Mostra o widget (se estiver oculto) e o coloca acima dos outros apps. Nunca esconde.</summary>
+    public void ShowWidget()
+    {
+        if (!Visible)
+        {
+            Visible = true;
+        }
+
+        BringToTopMost();
+    }
+
     /// <summary>Não rouba o foco do app que o usuário está usando.</summary>
     protected override bool ShowWithoutActivation => true;
 
@@ -119,6 +133,20 @@ internal sealed class OverlayForm : Form
 
         ApplyWindowStyle();
         ApplyTopMost();
+
+        // Aceita o pedido "mostrar o widget" mesmo vindo de um processo sem administrador.
+        NativeMethods.ChangeWindowMessageFilterEx(Handle, Program.ShowWidgetMessage, NativeMethods.MSGFLT_ALLOW, 0);
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (Program.ShowWidgetMessage != 0 && m.Msg == (int)Program.ShowWidgetMessage)
+        {
+            ShowWidget();
+            return;
+        }
+
+        base.WndProc(ref m);
     }
 
     protected override void OnVisibleChanged(EventArgs e)
