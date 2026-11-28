@@ -7,7 +7,7 @@ using MonitorDesempenho.Ui;
 namespace MonitorDesempenho.SettingsWindow;
 
 /// <summary>
-/// Janela de personalização (≈ 960 × 610 px, RF-11). Só existe no modo <c>--settings</c>, em processo
+/// Janela de personalização (960 × 735 px, RF-11; tamanho escolhido pelo usuário em 28/11/2026). Só existe no modo <c>--settings</c>, em processo
 /// separado do widget (decisão D-07): menu lateral à esquerda e seções em cartões à direita, no estilo
 /// das Configurações do Windows 11. As páginas são criadas só quando abertas pela primeira vez.
 /// </summary>
@@ -46,7 +46,8 @@ internal sealed class SettingsForm : Form
         Text = WindowTitle;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96f, 96f);
-        ClientSize = new Size(960, 610);
+        // Tamanho padrão escolhido pelo usuário: mostra uma seção inteira sem rolar na maioria dos casos.
+        ClientSize = new Size(960, 735);
         MinimumSize = new Size(720, 460);
         StartPosition = FormStartPosition.CenterScreen;
         Font = SettingsTheme.Body;
