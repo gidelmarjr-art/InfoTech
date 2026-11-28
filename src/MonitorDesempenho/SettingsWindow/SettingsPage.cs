@@ -12,6 +12,11 @@ namespace MonitorDesempenho.SettingsWindow;
 internal abstract class SettingsPage : FlowLayoutPanel
 {
     private const int MaxContentWidth = 1000;
+    private const int BottomSpace = 40;
+
+    // A rolagem do FlowLayoutPanel ignora o Padding de baixo: sem este espaçador, o último cartão
+    // encosta na borda inferior ao rolar até o fim. Ele é mantido sempre como último controle.
+    private readonly Control _bottomSpacer;
 
     protected SettingsPage(string title, SettingsSession session)
     {
@@ -23,7 +28,14 @@ internal abstract class SettingsPage : FlowLayoutPanel
         AutoScroll = true;
         BackColor = SettingsTheme.Window;
         // Respiro generoso nas bordas (pedido do usuário em 28/11/2026).
-        Padding = new Padding(40, 24, 40, 40);
+        Padding = new Padding(40, 24, 40, 0);
+
+        _bottomSpacer = new Panel
+        {
+            Height = BottomSpace,
+            Margin = Padding.Empty,
+            BackColor = SettingsTheme.Window,
+        };
 
         Controls.Add(new Label
         {
@@ -35,6 +47,8 @@ internal abstract class SettingsPage : FlowLayoutPanel
             TextAlign = ContentAlignment.MiddleLeft,
             Margin = new Padding(0, 0, 0, 8),
         });
+
+        Controls.Add(_bottomSpacer);
     }
 
     protected SettingsSession Session { get; }
@@ -66,6 +80,12 @@ internal abstract class SettingsPage : FlowLayoutPanel
     {
         base.OnControlAdded(e);
         e.Control!.Width = ContentWidth() - e.Control.Margin.Horizontal;
+
+        // _bottomSpacer ainda é nulo enquanto o título é adicionado no construtor.
+        if (_bottomSpacer is not null && e.Control != _bottomSpacer && Controls.Contains(_bottomSpacer))
+        {
+            Controls.SetChildIndex(_bottomSpacer, Controls.Count - 1);
+        }
     }
 
     protected override void OnClientSizeChanged(EventArgs e)

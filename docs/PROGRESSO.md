@@ -18,7 +18,7 @@ Liste aqui o que cada agente está fazendo agora, para evitar que dois mexam nos
 
 ## Próximos passos
 
-1. **Temperatura da CPU:** o usuário instala o driver PawnIO (https://pawnio.eu) por conta própria e usa "Reiniciar como administrador". Este notebook (Core 5 120U) não tem nenhuma outra fonte: sem contadores térmicos do Windows (verificado em 28/11/2026).
+1. ~~Temperatura da CPU~~: resolvido em 28/11/2026 — o usuário instalou o PawnIO e, como administrador, a temperatura aparece.
 2. Iniciar já como administrador com o Windows (tarefa agendada, Fase 6), para a temperatura da CPU não depender de reiniciar pela bandeja.
 3. Conferir se a leitura de temperatura da NVIDIA MX570 impede a GPU dedicada de dormir (bateria).
 4. Testar "Sempre visível" clicando na barra de tarefas e com o menu Iniciar aberto.
@@ -66,6 +66,8 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 ## Registro de trabalho
 
 Formato: `data — agente — o que mudou — o que falta`. Entradas mais recentes no topo.
+
+- 28/11/2026 — Claude — Janela de configurações: o último cartão de cada página encostava na borda de baixo ao rolar até o fim (a rolagem do `FlowLayoutPanel` ignora o `Padding` inferior). Corrigido com um espaçador de 40 px mantido sempre como último controle em `SettingsPage`. Build: 0 avisos, 0 erros. Usuário instalou o PawnIO: temperatura da CPU funcionando como administrador (70° no widget) — Falta: conferência visual da correção (uma janela de configurações elevada estava aberta e bloqueou o teste); commit desta correção.
 
 - 28/11/2026 — Claude — Ajustes pedidos pelo usuário: (1) janela de configurações com mais respiro nas bordas (padding 40 px) e sem rolagem horizontal (a largura dos cartões sempre desconta a barra vertical); (2) tema claro/escuro/sistema da janela (`SettingsTheme` com duas paletas, barra de título escura via DWM, nova opção em Aparência → "Tema desta janela"; testado nos dois temas e trocando pela própria janela); (3) logo do app na bandeja ("ícones ocultos"), no .exe e na janela (`Ui/AppIcon`, recurso embutido). Build Release: 0 avisos, 0 erros — Falta: nenhum commit feito; temperatura da CPU segue dependendo do PawnIO.
 
