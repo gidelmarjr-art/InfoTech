@@ -11,10 +11,18 @@ internal sealed class BehaviorPage : SettingsPage
 {
     private static readonly int[] Intervals = [1000, 2000, 3000, 5000];
 
+    private readonly AppSettings _s;
+    private readonly ToggleSwitch _startupToggle;
+    private readonly ToggleSwitch _elevatedToggle;
+    private readonly SettingsCard _startupCard;
+    private readonly SettingsCard _elevatedCard;
+    private bool _syncing;
+
     public BehaviorPage(SettingsSession session)
         : base("Comportamento", session)
     {
         AppSettings s = session.Settings;
+        _s = s;
 
         AddSection("Janela");
         AddCard(FluentIcons.Pin, "Sempre visível", "Acima de outros apps e da barra de tarefas",
@@ -23,17 +31,13 @@ internal sealed class BehaviorPage : SettingsPage
         AddCard(FluentIcons.Lock, "Travar posição", "O mouse atravessa o widget (destrave pela bandeja)",
             CreateToggle(s.Locked, on => s.Locked = on));
 
-        SettingsCard? startupCard = null;
-        startupCard = AddCard(FluentIcons.Startup, "Iniciar com o Windows", "Abre o widget ao entrar na sua conta",
-            CreateToggle(s.StartWithWindows, on =>
-            {
-                s.StartWithWindows = on;
-                if (!StartupRegistration.SetEnabled(on) && startupCard is not null)
-                {
-                    startupCard.Description = "Não foi possível alterar a inicialização automática";
-                    startupCard.DescriptionIsWarning = true;
-                }
-            }));
+        AddSection("Inicialização");
+        _startupToggle = CreateToggle(s.StartWithWindows, OnStartupChanged);
+        _startupCard = AddCard(FluentIcons.Startup, "Iniciar com o Windows", "Abre o widget ao entrar na sua conta", _startupToggle);
+
+        _elevatedToggle = CreateToggle(s.StartElevated, OnElevatedChanged);
+        _elevatedCard = AddCard(FluentIcons.Admin, "Iniciar como administrador",
+            "Temperatura da CPU desde o início (pede confirmação)", _elevatedToggle);
 
         AddSection("Leituras");
         int intervalIndex = Array.IndexOf(Intervals, s.UpdateIntervalMs);
@@ -47,6 +51,90 @@ internal sealed class BehaviorPage : SettingsPage
 
         AddCard(FluentIcons.Warning, "Alerta de temperatura", "Temperaturas a partir deste valor ficam em vermelho",
             CreateWarnThreshold(s));
+    }
+
+    private void OnStartupChanged(bool on)
+    {
+        if (_syncing)
+        {
+            return;
+        }
+
+        // Desligar a inicialização também desliga a versão como administrador.
+        if (!on && _s.StartElevated)
+        {
+            if (!ElevatedStartup.Disable())
+            {
+                SetToggle(_startupToggle, true);
+                Warn(_elevatedCard, "Não foi possível remover: o Windows não confirmou a permissão");
+                return;
+            }
+
+            _s.StartElevated = false;
+            SetToggle(_elevatedToggle, false);
+        }
+
+        _s.StartWithWindows = on;
+
+        // Com a tarefa de administrador ativa, a chave Run fica desligada para não abrir duas vezes.
+        if (!StartupRegistration.SetEnabled(on && !_s.StartElevated))
+        {
+            Warn(_startupCard, "Não foi possível alterar a inicialização automática");
+        }
+    }
+
+    private void OnElevatedChanged(bool on)
+    {
+        if (_syncing)
+        {
+            return;
+        }
+
+        if (on)
+        {
+            if (!ElevatedStartup.Enable())
+            {
+                SetToggle(_elevatedToggle, false);
+                Warn(_elevatedCard, "Não ativado: o Windows não confirmou a permissão");
+                return;
+            }
+
+            _s.StartElevated = true;
+            _s.StartWithWindows = true;
+            StartupRegistration.SetEnabled(false);
+            SetToggle(_startupToggle, true);
+        }
+        else
+        {
+            if (!ElevatedStartup.Disable())
+            {
+                SetToggle(_elevatedToggle, true);
+                Warn(_elevatedCard, "Não foi possível desativar: o Windows não confirmou a permissão");
+                return;
+            }
+
+            _s.StartElevated = false;
+
+            // Volta para a inicialização normal (sem administrador), se ela estiver ligada.
+            StartupRegistration.SetEnabled(_s.StartWithWindows);
+        }
+
+        _elevatedCard.Description = "Temperatura da CPU desde o início (pede confirmação)";
+        _elevatedCard.DescriptionIsWarning = false;
+    }
+
+    /// <summary>Muda o interruptor sem disparar a lógica de novo (usado ao desfazer ou sincronizar).</summary>
+    private void SetToggle(ToggleSwitch toggle, bool value)
+    {
+        _syncing = true;
+        toggle.Checked = value;
+        _syncing = false;
+    }
+
+    private static void Warn(SettingsCard card, string message)
+    {
+        card.Description = message;
+        card.DescriptionIsWarning = true;
     }
 
     private Control CreateWarnThreshold(AppSettings s)
