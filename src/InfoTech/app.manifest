@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="1.0.0.0" name="InfoTech.app" />
+  <assemblyIdentity version="1.0.1.0" name="InfoTech.app" />
 
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
-        <!-- Abre sem administrador (decisão D-05). A elevação é opcional, pelo menu da bandeja. -->
+        <!-- Abre sem administrador (decisÃ£o D-05). A elevaÃ§Ã£o Ã© opcional, pelo menu da bandeja. -->
         <requestedExecutionLevel level="asInvoker" uiAccess="false" />
       </requestedPrivileges>
     </security>
@@ -18,7 +18,7 @@
     </application>
   </compatibility>
 
-  <!-- O reconhecimento de DPI (PerMonitorV2) é definido em Program.cs via Application.SetHighDpiMode. -->
+  <!-- O reconhecimento de DPI (PerMonitorV2) Ã© definido em Program.cs via Application.SetHighDpiMode. -->
 
   <dependency>
     <dependentAssembly>

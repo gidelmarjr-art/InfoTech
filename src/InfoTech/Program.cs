@@ -22,6 +22,12 @@ internal static class Program
     /// <summary>Usado por "Reiniciar como administrador": espera a instância anterior fechar.</summary>
     public const string ElevatedRestartArgument = "--restart-elevated";
 
+    /// <summary>
+    /// Usado pelo instalador (que já roda como administrador): cria a tarefa "Iniciar como administrador"
+    /// e encerra, sem abrir o widget. Código de saída 0 = criada.
+    /// </summary>
+    public const string RegisterElevatedStartupArgument = "--register-elevated-startup";
+
     private const string WidgetMutexName = @"Local\InfoTech.Widget";
     private const string SettingsMutexName = @"Local\InfoTech.Settings";
     private static readonly TimeSpan RestartWait = TimeSpan.FromSeconds(10);
@@ -39,6 +45,18 @@ internal static class Program
     private static int Main(string[] args)
     {
         string mode = args.Length > 0 ? args[0] : string.Empty;
+
+        if (string.Equals(mode, RegisterElevatedStartupArgument, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!IsElevated || !ElevatedStartup.Enable())
+            {
+                return 1;
+            }
+
+            // Com a tarefa de administrador, a entrada comum (chave Run) sai para não abrir duas vezes.
+            StartupRegistration.SetEnabled(false);
+            return 0;
+        }
         bool settingsMode = string.Equals(mode, SettingsArgument, StringComparison.OrdinalIgnoreCase);
         bool restarting = string.Equals(mode, ElevatedRestartArgument, StringComparison.OrdinalIgnoreCase);
 

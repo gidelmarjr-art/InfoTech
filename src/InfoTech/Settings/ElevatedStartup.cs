@@ -88,12 +88,17 @@ internal static class ElevatedStartup
     {
         try
         {
-            using Process? process = Process.Start(new ProcessStartInfo("schtasks.exe", arguments)
-            {
-                UseShellExecute = true,
-                Verb = "runas",
-                WindowStyle = ProcessWindowStyle.Hidden,
-            });
+            // Já elevado (ex.: chamado pelo instalador): roda direto, sem novo aviso do UAC.
+            var startInfo = Program.IsElevated
+                ? new ProcessStartInfo("schtasks.exe", arguments) { UseShellExecute = false, CreateNoWindow = true }
+                : new ProcessStartInfo("schtasks.exe", arguments)
+                {
+                    UseShellExecute = true,
+                    Verb = "runas",
+                    WindowStyle = ProcessWindowStyle.Hidden,
+                };
+
+            using Process? process = Process.Start(startInfo);
 
             return process is not null
                 && process.WaitForExit((int)CommandTimeout.TotalMilliseconds)

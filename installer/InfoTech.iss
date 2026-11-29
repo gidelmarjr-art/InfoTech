@@ -50,6 +50,8 @@ Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 [CustomMessages]
 ptbr.TaskPawnIo=Instalar o driver PawnIO (necessário para mostrar a temperatura da CPU; baixa do site oficial)
 ptbr.TaskStartup=Iniciar o InfoTech junto com o Windows
+ptbr.TaskElevated=Como administrador (mostra a temperatura da CPU desde o início, sem pedir permissão a cada vez)
+ptbr.RegisteringElevated=Configurando a inicialização como administrador...
 ptbr.GroupDriver=Temperatura da CPU:
 ptbr.GroupStartup=Inicialização:
 ptbr.DownloadingPawnIo=Baixando o instalador oficial do PawnIO...
@@ -60,6 +62,7 @@ ptbr.RunningPawnIo=Instalando o driver PawnIO...
 [Tasks]
 Name: "pawnio"; Description: "{cm:TaskPawnIo}"; GroupDescription: "{cm:GroupDriver}"; Check: not IsPawnIoInstalled
 Name: "startup"; Description: "{cm:TaskStartup}"; GroupDescription: "{cm:GroupStartup}"
+Name: "startup\elevated"; Description: "{cm:TaskElevated}"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
@@ -72,10 +75,16 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\InfoTech.exe"; Tasks: desktop
 
 [Registry]
 ; Mesmo nome que o app usa (Settings/StartupRegistration.cs), então o interruptor da janela já aparece ligado.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "InfoTech"; ValueData: """{app}\InfoTech.exe"""; Tasks: startup; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "InfoTech"; ValueData: """{app}\InfoTech.exe"""; Tasks: startup and not startup\elevated; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\InfoTech.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; Durante a instalação (já como administrador): cria a tarefa "Iniciar como administrador" pelo próprio app.
+Filename: "{app}\InfoTech.exe"; Parameters: "--register-elevated-startup"; StatusMsg: "{cm:RegisteringElevated}"; Flags: runhidden waituntilterminated; Tasks: startup\elevated
+
+; No fim, o app abre JÁ como administrador, para a temperatura da CPU aparecer na hora (o padrão do Inno
+; Setup seria abrir como usuário comum). Com a tarefa criada, abre por ela; sem ela, herda a elevação do instalador.
+Filename: "{sys}\schtasks.exe"; Parameters: "/Run /TN ""InfoTech"""; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: postinstall nowait runhidden skipifsilent; Tasks: startup\elevated
+Filename: "{app}\InfoTech.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: postinstall nowait runascurrentuser skipifsilent; Tasks: not startup\elevated
 
 ; As configurações do usuário (%APPDATA%\InfoTech) são mantidas de propósito na desinstalação.
 [UninstallRun]
