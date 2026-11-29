@@ -58,7 +58,8 @@ InfoTech/
 │  ├─ Native/         (P/Invoke: NativeMethods.cs)
 │  ├─ Assets/         (app.ico, gerado por tools/gerar-icone.ps1)
 │  └─ app.manifest
-├─ tools/             (scripts auxiliares, ex.: gerar-icone.ps1)
+├─ installer/         (InfoTech.iss: instalador Inno Setup)
+├─ tools/             (scripts auxiliares: gerar-icone.ps1, publicar.ps1, RuntimeTest)
 └─ InfoTech.sln
 ```
 
@@ -69,7 +70,7 @@ dotnet restore
 dotnet build -c Release
 dotnet run --project src/InfoTech                 # modo widget
 dotnet run --project src/InfoTech -- --settings   # modo janela de personalização
-powershell -ExecutionPolicy Bypass -File tools/publicar.ps1   # .exe único + zip em publish/ (sem compressão: ela dobra a memória)
+powershell -ExecutionPolicy Bypass -File tools/publicar.ps1   # .exe único + zip + Setup.exe em publish/ (sem compressão do .exe: ela dobra a memória)
 ```
 
 Sempre rode `dotnet build -c Release` antes de dizer que uma tarefa está pronta. O build deve passar **sem warnings novos**.
@@ -135,7 +136,7 @@ O usuário usa **Claude e Codex em paralelo** neste repositório. Para não have
 - Não adicionar gráficos, histórico em disco, conta de usuário, sincronização ou qualquer recurso fora do escopo de `docs/PROJETO.md`.
 - Não pedir permissão de administrador por padrão no manifest (veja decisão D-05 em `docs/PROJETO.md`).
 - Não inventar valores de sensor: se uma leitura não estiver disponível, mostre `—`.
-- Não instalar drivers nem alterar configurações do sistema do usuário.
+- Não instalar drivers nem alterar configurações do sistema do usuário por conta própria. Exceção registrada (D-13): o **instalador do app** oferece instalar o PawnIO, com caixinha visível e consentimento de quem instala, baixando o instalador oficial (nunca embutido nem silencioso sem o usuário saber).
 
 ## Definição de pronto
 

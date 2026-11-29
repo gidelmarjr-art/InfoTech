@@ -80,6 +80,7 @@ Os valores abaixo são **metas de projeto**, a serem medidas (seção 14), não 
 | D-10 | Widget desenhado direto no formulário (GDI+), redesenhando só quando um valor muda; um único timer de 1 s fora da thread da UI | Menos objetos e menos trabalho por segundo do que uma pilha de `Label` e painéis | Vários controles; animações |
 | D-11 | Ajustes de runtime no `.csproj`: GC não concorrente e `InvariantGlobalization=true` | Evita uma thread extra de coleta e o carregamento de dados de cultura (números formatados manualmente) | Configurações padrão |
 | D-12 | `EmptyWorkingSet` fica como **último recurso**, só depois de medir sem ele | O efeito é em parte cosmético: o Windows manda páginas ao disco e elas voltam sob demanda | Usar desde o início |
+| D-13 | **Instalador (Inno Setup) oferece instalar o PawnIO**: caixinha marcada "Instalar o driver PawnIO"; se marcada, o instalador baixa o `PawnIO_setup.exe` do link oficial do autor e o executa (decidido pelo usuário em 29/11/2026) | O instalador assinado do PawnIO não tem licença de redistribuição ("All rights reserved"), então não é embutido; baixar na hora usa o arquivo oficial. A internet é usada só durante a instalação; o app continua sem rede (RNF-06) | Embutir o instalador do PawnIO; só abrir o site |
 
 > Pontos que **precisam ser validados na prática** antes de dar como certos: (a) se `GetSystemTimes` fica próximo o suficiente do número do Gerenciador de Tarefas, que usa outro cálculo; (b) quais sensores de GPU a LHM entrega no notebook do usuário (principalmente GPU integrada); (c) se o uso de GPU pelos contadores "GPU Engine" do Windows é leve o bastante para dispensar a LHM quando só o GPU % estiver ligado (decisão D-03 depende disso); (d) ~~o resultado do teste de runtime da D-09~~ (feito em 28/11/2026: .NET 10).
 
@@ -220,7 +221,7 @@ Se o arquivo não existir ou estiver corrompido, usar os valores padrão sem tra
   `dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true`
 - Opções para reduzir tamanho: compressão do single-file (`-p:EnableCompressionInSingleFile=true`). **Medido em 28/11/2026 e descartado**: o .exe cai de ~107 para ~49 MB, mas a memória privada do widget dobra (39 → 81 MB). O zip de distribuição já fica com ~44 MB. O *trimming* não é suportado com Windows Forms. Script: `tools/publicar.ps1`.
 - Ícone próprio (`.ico`) e metadados de versão.
-- Instalador opcional (Inno Setup ou MSIX) na última fase.
+- Instalador com Inno Setup (`installer/InfoTech.iss`, gerado por `tools/publicar.ps1`): Arquivos de Programas, atalhos no Menu Iniciar, "iniciar com o Windows" opcional, desinstalação (mantém as configurações) e opção de instalar o PawnIO (D-13).
 - Sem assinatura de código no início; o SmartScreen pode alertar na primeira execução.
 
 ## 12. Roadmap por fases
