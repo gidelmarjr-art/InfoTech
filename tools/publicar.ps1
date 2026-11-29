@@ -1,15 +1,23 @@
-﻿# Gera o InfoTech para distribuir: um único InfoTech.exe com o .NET embutido (não exige instalar nada)
-# e um zip pronto para compartilhar em publish/InfoTech-win-x64.zip.
+﻿# Gera o InfoTech para distribuir, na pasta publish/:
+#   InfoTech-<versão>\InfoTech.exe     app em um único .exe, com o .NET embutido (não exige instalar nada)
+#   InfoTech-<versão>-win-x64.zip      o mesmo .exe compactado, para compartilhar
+#   InfoTech-<versão>-Setup.exe        instalador (se o Inno Setup 6 estiver instalado): atalhos, desinstalação
+#                                      e opção de baixar/instalar o driver PawnIO (temperatura da CPU)
 # Uso (na raiz do repositório):  powershell -ExecutionPolicy Bypass -File tools/publicar.ps1
 #
-# Sem compressão de propósito: com EnableCompressionInSingleFile o .exe cai de ~107 para ~49 MB,
-# mas a memória privada do widget DOBRA (39 -> 81 MB, medido em 28/11/2026), porque o código é
-# descompactado na memória ao abrir. O zip já reduz o download para ~44 MB.
+# Sem compressão do .exe de propósito: com EnableCompressionInSingleFile ele cai de ~107 para ~49 MB,
+# mas a memória privada do widget DOBRA (39 -> 81 MB, medido em 28/11/2026). O zip e o instalador já comprimem.
+# Pastas com a versão no nome: uma versão aberta (em uso) não impede gerar a próxima.
 
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path $PSScriptRoot -Parent
-$saida = Join-Path $raiz 'publish\InfoTech'
-$zip = Join-Path $raiz 'publish\InfoTech-win-x64.zip'
+$projeto = Join-Path $raiz 'src\InfoTech\InfoTech.csproj'
+$versao = ([xml](Get-Content $projeto -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+if (-not $versao) { throw 'Versão não encontrada no InfoTech.csproj.' }
+
+$publish = Join-Path $raiz 'publish'
+$saida = Join-Path $publish "InfoTech-$versao"
+$zip = Join-Path $publish "InfoTech-$versao-win-x64.zip"
 
 if (Test-Path $saida) { Remove-Item $saida -Recurse -Force }
 
@@ -18,8 +26,23 @@ dotnet publish (Join-Path $raiz 'src\InfoTech') -c Release -r win-x64 --self-con
     -p:EnableCompressionInSingleFile=false -p:DebugType=none -o $saida
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish falhou.' }
 
-Compress-Archive -Path (Join-Path $saida 'InfoTech.exe') -DestinationPath $zip -Force
+$exe = Join-Path $saida 'InfoTech.exe'
+Compress-Archive -Path $exe -DestinationPath $zip -Force
+"InfoTech.exe: {0:N1} MB -> {1}" -f ((Get-Item $exe).Length / 1MB), $exe
+"Zip:          {0:N1} MB -> {1}" -f ((Get-Item $zip).Length / 1MB), $zip
 
-$exe = Get-Item (Join-Path $saida 'InfoTech.exe')
-"InfoTech.exe: {0:N1} MB -> {1}" -f ($exe.Length / 1MB), $exe.FullName
-"Zip para compartilhar: {0:N1} MB -> {1}" -f ((Get-Item $zip).Length / 1MB), $zip
+# Instalador (opcional): precisa do Inno Setup 6 (winget install JRSoftware.InnoSetup).
+$iscc = @(
+    (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'),
+    (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'),
+    (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe')
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+
+if ($iscc) {
+    & $iscc /Q "/DAppVersion=$versao" "/DAppExe=$exe" (Join-Path $raiz 'installer\InfoTech.iss')
+    if ($LASTEXITCODE -ne 0) { throw 'Inno Setup falhou ao gerar o instalador.' }
+    $setup = Join-Path $publish "InfoTech-$versao-Setup.exe"
+    "Instalador:   {0:N1} MB -> {1}" -f ((Get-Item $setup).Length / 1MB), $setup
+} else {
+    'Instalador não gerado: Inno Setup 6 não encontrado (winget install JRSoftware.InnoSetup).'
+}
