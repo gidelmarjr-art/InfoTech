@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <!-- .NET LTS mais recente. A comparação com .NET Framework 4.8 (D-09) ainda será feita. -->
+    <!-- .NET LTS mais recente. A comparaÃ§Ã£o com .NET Framework 4.8 (D-09) ainda serÃ¡ feita. -->
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <PlatformTarget>x64</PlatformTarget>
@@ -12,32 +12,32 @@
     <RootNamespace>InfoTech</RootNamespace>
     <AssemblyName>InfoTech</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- Logo do app (gerado por tools/gerar-icone.ps1): ícone do .exe. -->
+    <!-- Logo do app (gerado por tools/gerar-icone.ps1): Ã­cone do .exe. -->
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Product>InfoTech</Product>
     <Description>Widget flutuante e leve de desempenho (CPU, RAM e GPU) para Windows 11.</Description>
-    <Version>0.1.0</Version>
-    <!-- Só gera recursos satélite em inglês: menos arquivos na saída. -->
+    <Version>1.0.1</Version>
+    <!-- SÃ³ gera recursos satÃ©lite em inglÃªs: menos arquivos na saÃ­da. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <!-- Necessário só em Sensors/GpuUsageReader.cs: lê os nomes das instâncias do PDH direto do buffer
-         nativo, sem criar uma string por instância a cada segundo (regra de desempenho 5). -->
+    <!-- NecessÃ¡rio sÃ³ em Sensors/GpuUsageReader.cs: lÃª os nomes das instÃ¢ncias do PDH direto do buffer
+         nativo, sem criar uma string por instÃ¢ncia a cada segundo (regra de desempenho 5). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
-  <!-- Ajustes de runtime para leveza (decisão D-11). Não remover sem medir e avisar o usuário. -->
+  <!-- Ajustes de runtime para leveza (decisÃ£o D-11). NÃ£o remover sem medir e avisar o usuÃ¡rio. -->
   <PropertyGroup>
     <ServerGarbageCollector>false</ServerGarbageCollector>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>   <!-- evita thread extra de coleta -->
-    <InvariantGlobalization>true</InvariantGlobalization>               <!-- não carrega dados de cultura -->
+    <InvariantGlobalization>true</InvariantGlobalization>               <!-- nÃ£o carrega dados de cultura -->
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Mesmo logo embutido para a bandeja e a janela de configurações (Ui/AppIcon.cs). -->
+    <!-- Mesmo logo embutido para a bandeja e a janela de configuraÃ§Ãµes (Ui/AppIcon.cs). -->
     <EmbeddedResource Include="Assets\app.ico" LogicalName="InfoTech.app.ico" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Temperaturas (D-03). Só é carregada na memória se alguma temperatura estiver ligada:
+    <!-- Temperaturas (D-03). SÃ³ Ã© carregada na memÃ³ria se alguma temperatura estiver ligada:
          todo uso fica em Sensors/LhmTemperatureSource.cs, criado sob demanda pelo SensorService. -->
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
   </ItemGroup>

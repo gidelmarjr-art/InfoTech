@@ -19,11 +19,11 @@ Liste aqui o que cada agente está fazendo agora, para evitar que dois mexam nos
 ## Próximos passos
 
 1. Usuário testa "Iniciar como administrador" (confirmar o UAC uma vez e reiniciar o PC para ver o widget abrir já com a temperatura da CPU).
-2. Publicar o `InfoTech-win-x64.zip` como Release no GitHub (link já usado no README).
+2. Publicar a Release v1.0.0 no GitHub com o `InfoTech-1.0.0-Setup.exe` e o `InfoTech-1.0.0-win-x64.zip` (link já usado no README).
 3. Testar o `.exe` num PC sem .NET (critério de aceite da Fase 6).
 4. Fase 5: testar em duas escalas de tela (ex.: 100% e 125%).
 5. Testes longos: 24 h sem crescimento de memória (RNF-05); efeito da leitura da NVIDIA na bateria.
-6. Opcional: instalador (Inno Setup ou MSIX).
+6. Testar o instalador: instalação com e sem PawnIO, atualização por cima e desinstalação.
 
 ## Medições de memória
 
@@ -71,10 +71,15 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 
 - 28/11/2026 — **D-09 decidido pelo usuário: .NET 10.** Medição: .NET Framework 4.8 gasta ~4 MB a menos no esqueleto (5,4 x 9,3 MB) e teria pacote bem menor, mas a migração exigiria reescrever partes com APIs modernas e perderia o modo escuro dos controles nativos. O .NET 10 fica como runtime definitivo; `tools/RuntimeTest` permanece como registro da medição.
 - 28/11/2026 — Publicação: .exe único autocontido **sem** compressão (`tools/publicar.ps1`).
+- 29/11/2026 — D-13: o instalador oferece instalar o PawnIO baixando o instalador oficial na hora (o instalador assinado dele não tem licença de redistribuição, então não é embutido). Escolha do usuário.
 
 ## Registro de trabalho
 
 Formato: `data — agente — o que mudou — o que falta`. Entradas mais recentes no topo.
+
+- 29/11/2026 — Claude — Correção relatada no teste do instalador: depois de instalar, a temperatura da CPU não aparecia até "Reiniciar como administrador", porque o Inno Setup abre o app como usuário comum no fim. Agora o instalador tem a opção (marcada) "Iniciar com o Windows → Como administrador", que cria a tarefa agendada durante a instalação (novo modo `InfoTech.exe --register-elevated-startup`, que só funciona elevado e remove a entrada Run) e abre o app por essa tarefa no fim, já elevado; sem essa opção, o app abre herdando a elevação do instalador. `ElevatedStartup` roda o `schtasks` direto quando já está elevado (sem novo UAC). Versão 1.0.1; `InfoTech-1.0.1-Setup.exe` gerado. Build: 0 avisos, 0 erros; modo de registro sem admin retorna 1 como esperado — Falta: o usuário testar o novo Setup.
+
+- 29/11/2026 — Claude — Instalador (branch `claude/instalador`): Inno Setup 6.7.3 instalado via winget (com aprovação do usuário); `installer/InfoTech.iss` instala em Arquivos de Programas, cria atalhos (app e Configurações), opção de iniciar com o Windows (mesma entrada Run do app), opção de atalho na área de trabalho, fecha o widget antes de atualizar, desinstalação remove a tarefa "Iniciar como administrador" e mantém as configurações; caixinha "Instalar o driver PawnIO" (só aparece se ele não estiver instalado) que baixa o instalador oficial (link do autor verificado: 3,3 MB) e o executa (D-13). `tools/publicar.ps1` agora gera pastas com a versão no nome e também o `InfoTech-<versão>-Setup.exe` (34,5 MB). Versão do app: 1.0.0. README convertido de UTF-16 para UTF-8 (o GitHub mostrava como binário). Build e compilação do instalador sem erros — Falta: o usuário executar o Setup.exe (exige UAC) e testar instalação, PawnIO, desinstalação; Release no GitHub.
 
 - 28/11/2026 — Claude — Fase 6 na branch `claude/fase-6`: (1) "Iniciar como administrador" em Comportamento → Inicialização, por tarefa agendada (`Settings/ElevatedStartup`, XML com início na bateria, sem tempo limite e sem instância duplicada; XML validado criando e apagando uma tarefa de teste sem elevação; com a tarefa ativa, a chave Run é removida); (2) tema do widget "Conforme o sistema", que acompanha a troca de tema do Windows em tempo real (`Ui/WindowsTheme`); (3) `README.md` completo com prints em `docs/img/`; (4) pasta antiga `src/MonitorDesempenho` removida. Build: 0 avisos, 0 erros — Falta: o usuário testar a ativação da tarefa (exige confirmar o UAC) e a troca de tema do Windows com o widget aberto; medir a memória do widget desta versão (o widget elevado da versão anterior estava aberto e bloqueou a abertura da nova); Release no GitHub com o zip; teste do .exe num PC sem .NET; teste em duas escalas de tela (Fase 5).
 
