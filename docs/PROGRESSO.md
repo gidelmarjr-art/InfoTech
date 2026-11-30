@@ -45,6 +45,7 @@ Preencher a partir da Fase 1. Use a coluna "Memória (conjunto de trabalho priva
 | 28/11/2026 | Claude | `claude/infotech` (D-09) | Mesmo esqueleto em .NET Framework 4.8 | 5,3–5,5 MB | 10 threads; working set ~34 MB; saída de 10 KB (o runtime já vem no Windows) |
 | 28/11/2026 | Claude | `claude/infotech` (Fase 6) | `InfoTech.exe` único, sem compressão, tudo ligado | 39,4 MB | 107 MB em disco (zip de 44 MB); pronto em ~0,8 s |
 | 28/11/2026 | Claude | `claude/infotech` (Fase 6) | `InfoTech.exe` único, com compressão | 81,3 MB | 49 MB em disco; descartado por dobrar a memória |
+| 30/11/2026 | Claude | `claude/clique-e-temperatura` | Tudo ligado, **como administrador** (temperatura da CPU) | 51,8 MB | Acima da meta RNF-01 de 40 MB; custo da parte de CPU da LHM (já conhecido: 53,7 MB em 28/11). Sem admin: ~38 MB |
 
 Situações a medir: (1) widget só com CPU e RAM; (2) widget com temperaturas ligadas; (3) janela de personalização aberta e depois fechada. No teste da D-09, medir o esqueleto em .NET moderno e em .NET Framework 4.8.
 
@@ -76,6 +77,8 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 ## Registro de trabalho
 
 Formato: `data — agente — o que mudou — o que falta`. Entradas mais recentes no topo.
+
+- 30/11/2026 — Claude — Branch `claude/clique-e-temperatura`: (1) "Travar posição" e "Ignorar o mouse" separados (menu da bandeja e Comportamento): travar só impede arrastar (o botão direito no widget continua abrindo o menu); ignorar o mouse deixa o clique atravessar. Arquivos antigos sem `clickThrough` herdam o valor de `locked`, mantendo o comportamento anterior. Testado com o widget elevado: as três combinações aplicam o estilo certo. (2) Temperaturas com média móvel exponencial (peso 0,35, acompanha mudanças em 2–3 s): a CPU ficou estável em 54–56 °C enquanto o uso variava de 2% a 15%; o alerta vermelho para de piscar. (3) Robustez: o widget ignora um `settings.json` incompleto ou com erro (mantém as configurações atuais) e reaplica o estilo da janela ao aparecer. Build: 0 avisos, 0 erros. Memória com tudo ligado **como administrador** (temperatura da CPU ativa): 51,8 MB, acima da meta de 40 MB do RNF-01 (a parte de CPU da LibreHardwareMonitor custa ~20 MB; sem admin continua ~38 MB) — Falta: confirmar "ignorar o mouse" logo ao abrir com a versão final (o widget elevado da versão anterior ficou aberto); teste de bateria.
 
 - 29/11/2026 — Claude — Correção relatada no teste do instalador: depois de instalar, a temperatura da CPU não aparecia até "Reiniciar como administrador", porque o Inno Setup abre o app como usuário comum no fim. Agora o instalador tem a opção (marcada) "Iniciar com o Windows → Como administrador", que cria a tarefa agendada durante a instalação (novo modo `InfoTech.exe --register-elevated-startup`, que só funciona elevado e remove a entrada Run) e abre o app por essa tarefa no fim, já elevado; sem essa opção, o app abre herdando a elevação do instalador. `ElevatedStartup` roda o `schtasks` direto quando já está elevado (sem novo UAC). Versão 1.0.1; `InfoTech-1.0.1-Setup.exe` gerado. Build: 0 avisos, 0 erros; modo de registro sem admin retorna 1 como esperado — Falta: o usuário testar o novo Setup.
 

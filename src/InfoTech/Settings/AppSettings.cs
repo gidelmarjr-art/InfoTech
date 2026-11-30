@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace InfoTech.Settings;
 
@@ -15,8 +16,17 @@ internal sealed class AppSettings
 
     public int? WindowY { get; set; }
 
-    /// <summary>Modo travado (click-through): o mouse atravessa o widget.</summary>
+    /// <summary>Travar posição: o widget não pode ser arrastado (o botão direito continua abrindo o menu).</summary>
     public bool Locked { get; set; }
+
+    /// <summary>
+    /// Ignorar o mouse (click-through): o widget fica visível, mas o clique atravessa para o app de baixo.
+    /// Nulo em arquivos de antes de 30/11/2026, quando "travar" também fazia isso: herda o valor de Locked.
+    /// </summary>
+    public bool? ClickThrough { get; set; }
+
+    [JsonIgnore]
+    public bool IsClickThrough => ClickThrough == true;
 
     public double Opacity { get; set; } = 0.85;
 
@@ -76,6 +86,9 @@ internal sealed class AppSettings
         {
             FontScale = 1.0;
         }
+
+        // Antes de 30/11/2026, "travar posição" também deixava o clique atravessar: mantém o mesmo comportamento.
+        ClickThrough ??= Locked;
 
         Metrics ??= CreateDefaultMetrics();
         Metrics.RemoveAll(m => m is null || string.IsNullOrEmpty(m.Id));

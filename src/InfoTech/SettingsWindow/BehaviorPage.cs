@@ -6,7 +6,7 @@ using InfoTech.Ui;
 
 namespace InfoTech.SettingsWindow;
 
-/// <summary>Comportamento: sempre visível, travar, iniciar com o Windows, intervalo, unidade e alerta (RF-15).</summary>
+/// <summary>Comportamento: sempre visível, travar, ignorar o mouse, iniciar com o Windows, intervalo, unidade e alerta (RF-15).</summary>
 internal sealed class BehaviorPage : SettingsPage
 {
     private static readonly int[] Intervals = [1000, 2000, 3000, 5000];
@@ -28,8 +28,11 @@ internal sealed class BehaviorPage : SettingsPage
         AddCard(FluentIcons.Pin, "Sempre visível", "Acima de outros apps e da barra de tarefas",
             CreateToggle(s.AlwaysOnTop, on => s.AlwaysOnTop = on));
 
-        AddCard(FluentIcons.Lock, "Travar posição", "O mouse atravessa o widget (destrave pela bandeja)",
+        AddCard(FluentIcons.Lock, "Travar posição", "Impede arrastar o widget sem querer",
             CreateToggle(s.Locked, on => s.Locked = on));
+
+        AddCard(FluentIcons.Mouse, "Ignorar o mouse", "Visível, mas o clique atravessa (menu só pela bandeja)",
+            CreateToggle(s.IsClickThrough, on => s.ClickThrough = on));
 
         AddSection("Inicialização");
         _startupToggle = CreateToggle(s.StartWithWindows, OnStartupChanged);

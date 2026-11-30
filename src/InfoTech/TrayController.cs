@@ -18,6 +18,7 @@ internal sealed class TrayController : IDisposable
     private readonly ContextMenuStrip _menu;
     private readonly ToolStripMenuItem _showItem;
     private readonly ToolStripMenuItem _lockItem;
+    private readonly ToolStripMenuItem _clickThroughItem;
     private readonly ToolStripMenuItem _topMostItem;
     private readonly NotifyIcon _icon;
     private readonly Icon _appIcon;
@@ -28,6 +29,7 @@ internal sealed class TrayController : IDisposable
 
         _showItem = CreateItem("Ocultar widget", FluentIcons.Hide, ToggleOverlay);
         _lockItem = CreateItem("Travar posição", FluentIcons.Lock, () => _overlay.Locked = !_overlay.Locked);
+        _clickThroughItem = CreateItem("Ignorar o mouse", FluentIcons.Mouse, () => _overlay.ClickThrough = !_overlay.ClickThrough);
         _topMostItem = CreateItem("Sempre visível", FluentIcons.Pin, () => _overlay.AlwaysOnTop = !_overlay.AlwaysOnTop);
 
         _menu = new ContextMenuStrip
@@ -44,6 +46,7 @@ internal sealed class TrayController : IDisposable
 
         _menu.Items.Add(_showItem);
         _menu.Items.Add(_lockItem);
+        _menu.Items.Add(_clickThroughItem);
         _menu.Items.Add(_topMostItem);
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add(CreateItem("Configurações", FluentIcons.Settings, OpenSettings));
@@ -112,6 +115,7 @@ internal sealed class TrayController : IDisposable
         _showItem.Text = visible ? "Ocultar widget" : "Mostrar widget";
         _showItem.Tag = visible ? FluentIcons.Hide : FluentIcons.View;
         _lockItem.Checked = _overlay.Locked;
+        _clickThroughItem.Checked = _overlay.ClickThrough;
         _topMostItem.Checked = _overlay.AlwaysOnTop;
     }
 

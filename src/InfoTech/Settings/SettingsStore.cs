@@ -25,7 +25,18 @@ internal static class SettingsStore
 
     public static AppSettings Load()
     {
-        AppSettings? settings = null;
+        TryLoad(out AppSettings settings);
+        return settings;
+    }
+
+    /// <summary>
+    /// Lê o arquivo. Retorna falso se ele existe mas não pôde ser lido (incompleto, com erro de JSON, em uso);
+    /// nesse caso <paramref name="settings"/> recebe os padrões. Arquivo inexistente conta como sucesso.
+    /// </summary>
+    public static bool TryLoad(out AppSettings settings)
+    {
+        AppSettings? loaded = null;
+        bool ok = true;
 
         try
         {
@@ -35,22 +46,26 @@ internal static class SettingsStore
             {
                 using var stream = new FileStream(
                     FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                settings = JsonSerializer.Deserialize(stream, AppSettingsJsonContext.Default.AppSettings);
+                loaded = JsonSerializer.Deserialize(stream, AppSettingsJsonContext.Default.AppSettings);
+                ok = loaded is not null;
             }
         }
         catch (IOException)
         {
+            ok = false;
         }
         catch (UnauthorizedAccessException)
         {
+            ok = false;
         }
         catch (JsonException)
         {
+            ok = false;
         }
 
-        settings ??= new AppSettings();
+        settings = loaded ?? new AppSettings();
         settings.Normalize();
-        return settings;
+        return ok;
     }
 
     /// <summary>

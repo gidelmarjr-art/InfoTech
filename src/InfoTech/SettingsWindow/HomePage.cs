@@ -20,7 +20,7 @@ internal sealed class HomePage : SettingsPage
         AddSection("Personalizar");
         _metricsCard = AddCard(FluentIcons.Chart, "Métricas", string.Empty, onClick: () => navigate(SettingsForm.MetricsSection));
         _appearanceCard = AddCard(FluentIcons.Color, "Aparência", string.Empty, onClick: () => navigate(SettingsForm.AppearanceSection));
-        AddCard(FluentIcons.Settings, "Comportamento", "Sempre visível, travar posição, iniciar com o Windows",
+        AddCard(FluentIcons.Settings, "Comportamento", "Sempre visível, travar, ignorar o mouse, inicialização",
             onClick: () => navigate(SettingsForm.BehaviorSection));
 
         if (session.Settings.Metrics.Exists(m => m.Id == MetricIds.CpuTemp && m.Enabled)

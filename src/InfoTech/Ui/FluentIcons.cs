@@ -18,6 +18,7 @@ internal static class FluentIcons
     public const string View = "\uE890";
     public const string Hide = "\uED1A";
     public const string Lock = "\uE72E";
+    public const string Mouse = "\uE962";
     public const string Pin = "\uE718";
     public const string Admin = "\uE7EF";
     public const string Power = "\uE7E8";

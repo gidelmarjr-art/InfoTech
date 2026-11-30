@@ -33,7 +33,7 @@ O projeto é de **uso pessoal e de portfólio** do autor.
 | RF-02 | Exibir temperatura de CPU e GPU em °C quando disponível; mostrar `—` quando não houver leitura. |
 | RF-03 | Janela sem borda, sempre no topo, arrastável com o mouse. |
 | RF-04 | Salvar e restaurar a posição da janela. Se o monitor salvo não existir mais, abrir no canto do monitor principal. |
-| RF-05 | Modo "travado" (click-through): o mouse atravessa a janela. |
+| RF-05 | "Travar posição" (impede arrastar) e, separado, "Ignorar o mouse" (click-through: o widget fica visível e o clique atravessa). Separados a pedido do usuário em 30/11/2026. |
 | RF-06 | Ícone na bandeja do sistema com menu: mostrar/ocultar, travar posição, escolher métricas, iniciar com o Windows, reiniciar como administrador, sair. |
 | RF-07 | Escolher quais métricas aparecem (por exemplo, só CPU e RAM). |
 | RF-08 | Opção de iniciar com o Windows. |
