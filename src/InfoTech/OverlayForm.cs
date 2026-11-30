@@ -64,7 +64,7 @@ internal sealed class OverlayForm : Form
         _watcher.SettingsChanged += ReloadSettings;
     }
 
-    /// <summary>Modo travado: o mouse atravessa o widget (RF-05).</summary>
+    /// <summary>Travar posição: impede arrastar o widget; ele continua respondendo ao botão direito.</summary>
     /// <remarks>Estado vem do settings.json, não do designer: por isso não é serializado (WFO1000).</remarks>
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool Locked
@@ -78,6 +78,23 @@ internal sealed class OverlayForm : Form
             }
 
             _settings.Locked = value;
+            SaveSettings();
+        }
+    }
+
+    /// <summary>Ignorar o mouse (RF-05): o widget fica visível e o clique atravessa para o que estiver embaixo.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool ClickThrough
+    {
+        get => _settings.IsClickThrough;
+        set
+        {
+            if (_settings.IsClickThrough == value)
+            {
+                return;
+            }
+
+            _settings.ClickThrough = value;
             ApplyWindowStyle();
             SaveSettings();
         }
@@ -168,6 +185,10 @@ internal sealed class OverlayForm : Form
         if (Visible)
         {
             _sensors.Start();
+
+            // Ao aparecer, reaplica "ignorar o mouse" e opacidade: o Windows Forms pode recalcular os
+            // estilos da janela quando ela é exibida.
+            ApplyWindowStyle();
             BringToTopMost();
         }
         else
@@ -230,7 +251,12 @@ internal sealed class OverlayForm : Form
             return;
         }
 
-        AppSettings loaded = SettingsStore.Load();
+        // Arquivo incompleto ou com erro (ex.: editado à mão, ou lido no meio de uma gravação): mantém as
+        // configurações atuais em vez de voltar aos padrões; a próxima gravação válida será aplicada.
+        if (!SettingsStore.TryLoad(out AppSettings loaded))
+        {
+            return;
+        }
 
         // A posição pertence ao widget: mantém a atual.
         loaded.WindowX = Left;
@@ -355,7 +381,7 @@ internal sealed class OverlayForm : Form
         SettingsStore.Save(_settings);
     }
 
-    /// <summary>Aplica modo travado (click-through) e opacidade. Ambos exigem janela "layered".</summary>
+    /// <summary>Aplica "ignorar o mouse" (click-through) e opacidade. Ambos exigem janela "layered".</summary>
     private void ApplyWindowStyle()
     {
         if (!IsHandleCreated)
@@ -363,12 +389,12 @@ internal sealed class OverlayForm : Form
             return;
         }
 
-        bool locked = _settings.Locked;
+        bool clickThrough = _settings.IsClickThrough;
         byte alpha = (byte)Math.Round(Math.Clamp(_settings.Opacity, 0.2, 1.0) * 255);
-        bool layered = locked || alpha < 255;
+        bool layered = clickThrough || alpha < 255;
 
         nint exStyle = NativeMethods.GetWindowLongPtr(Handle, NativeMethods.GWL_EXSTYLE);
-        exStyle = locked ? exStyle | NativeMethods.WS_EX_TRANSPARENT : exStyle & ~(nint)NativeMethods.WS_EX_TRANSPARENT;
+        exStyle = clickThrough ? exStyle | NativeMethods.WS_EX_TRANSPARENT : exStyle & ~(nint)NativeMethods.WS_EX_TRANSPARENT;
         exStyle = layered ? exStyle | NativeMethods.WS_EX_LAYERED : exStyle & ~(nint)NativeMethods.WS_EX_LAYERED;
         NativeMethods.SetWindowLongPtr(Handle, NativeMethods.GWL_EXSTYLE, exStyle);
 
