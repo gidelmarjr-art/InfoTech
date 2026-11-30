@@ -30,6 +30,13 @@ internal sealed class SensorService : IDisposable
     private ITemperatureSource? _temperatures;
     private bool _temperaturesFailed;
 
+    // Média móvel exponencial das temperaturas: o sensor "CPU Package" de notebooks salta vários graus
+    // em 1 s a cada pico de uso; a média mostra a tendência real e evita o alerta piscar. Peso 0,35 por
+    // leitura ≈ acompanha uma mudança em 2 a 3 segundos. Só dois floats: nada é alocado.
+    private const float TemperatureSmoothing = 0.35f;
+    private float? _cpuTempSmoothed;
+    private float? _gpuTempSmoothed;
+
     private bool _running;
     private bool _disposed;
 
@@ -167,7 +174,10 @@ internal sealed class SensorService : IDisposable
                 }
             }
 
-            snapshot = new SensorSnapshot(cpu, cpuTemp, gpu, gpuTemp, ramPercent, ramUsedGb);
+            _cpuTempSmoothed = Smooth(_cpuTempSmoothed, cpuTemp);
+            _gpuTempSmoothed = Smooth(_gpuTempSmoothed, gpuTemp);
+
+            snapshot = new SensorSnapshot(cpu, _cpuTempSmoothed, gpu, _gpuTempSmoothed, ramPercent, ramUsedGb);
         }
         finally
         {
@@ -184,6 +194,17 @@ internal sealed class SensorService : IDisposable
                 _timer.Change(_intervalMs, Timeout.Infinite);
             }
         }
+    }
+
+    /// <summary>Aplica a média móvel; sem leitura, zera a média (o widget mostra "—", nunca um valor velho).</summary>
+    private static float? Smooth(float? previous, float? current)
+    {
+        if (current is not float value)
+        {
+            return null;
+        }
+
+        return previous is float last ? last + (TemperatureSmoothing * (value - last)) : value;
     }
 
     /// <summary>Cria ou descarta os leitores opcionais conforme o que está ligado. Roda dentro de _readLock.</summary>
