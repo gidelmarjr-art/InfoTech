@@ -69,6 +69,51 @@ internal sealed class AppSettings
         new MetricSetting(MetricIds.RamUsage) { Unit = MetricSetting.UnitPercent },
     ];
 
+    /// <summary>Cria uma cópia independente, inclusive das listas usadas pela janela de configurações.</summary>
+    public AppSettings Clone()
+    {
+        var copy = new AppSettings();
+        copy.CopyFrom(this);
+        return copy;
+    }
+
+    /// <summary>
+    /// Copia todos os valores de outra configuração. Mantém a instância atual para que os controles da
+    /// janela de configurações continuem apontando para o mesmo objeto.
+    /// </summary>
+    public void CopyFrom(AppSettings source)
+    {
+        WindowX = source.WindowX;
+        WindowY = source.WindowY;
+        Locked = source.Locked;
+        ClickThrough = source.ClickThrough;
+        Opacity = source.Opacity;
+        Layout = source.Layout;
+        Theme = source.Theme;
+        AccentColor = source.AccentColor;
+        FontScale = source.FontScale;
+        Metrics = CloneMetrics(source.Metrics);
+        TemperatureUnit = source.TemperatureUnit;
+        Alerts = new AlertSettings { TempWarnC = source.Alerts.TempWarnC };
+        Compact = source.Compact;
+        StartWithWindows = source.StartWithWindows;
+        StartElevated = source.StartElevated;
+        AlwaysOnTop = source.AlwaysOnTop;
+        SettingsWindowTheme = source.SettingsWindowTheme;
+        UpdateIntervalMs = source.UpdateIntervalMs;
+    }
+
+    private static List<MetricSetting> CloneMetrics(List<MetricSetting> metrics)
+    {
+        var copy = new List<MetricSetting>(metrics.Count);
+        foreach (MetricSetting metric in metrics)
+        {
+            copy.Add(new MetricSetting(metric.Id, metric.Enabled) { Unit = metric.Unit });
+        }
+
+        return copy;
+    }
+
     /// <summary>Corrige valores ausentes ou fora do intervalo vindos de um JSON editado à mão.</summary>
     public void Normalize()
     {

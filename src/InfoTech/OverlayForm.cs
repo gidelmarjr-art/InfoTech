@@ -23,12 +23,14 @@ internal sealed class OverlayForm : Form
 
     private const int EdgeMargin = 16;
 
-    // Depois de gravar o próprio settings.json, ignora o aviso de mudança que isso gera.
+    // Depois de gravar o próprio settings.json, adia a recarga para juntar os avisos do watcher.
+    // Adiar, em vez de ignorar, garante que uma gravação da janela de configurações nesse intervalo não se perca.
     private const int OwnWriteGraceMs = 1500;
 
     private readonly SensorService _sensors;
     private readonly WidgetRenderer _renderer = new();
     private readonly SettingsWatcher _watcher;
+    private readonly Timer _deferredReloadTimer;
     private readonly object _snapshotLock = new();
     private readonly Action _applyLatestSnapshot;
     private readonly NativeMethods.WinEventProc _foregroundChanged;
@@ -36,7 +38,7 @@ internal sealed class OverlayForm : Form
     private AppSettings _settings;
     private SensorSnapshot _latestSnapshot;
     private nint _foregroundHook;
-    private long _ignoreReloadUntil;
+    private long _deferReloadUntil;
 
     public OverlayForm(AppSettings settings, SensorService sensors)
     {
@@ -44,6 +46,8 @@ internal sealed class OverlayForm : Form
         _sensors = sensors;
         _applyLatestSnapshot = ApplyLatestSnapshot;
         _foregroundChanged = OnForegroundChanged; // mantido em campo para o GC não coletar o callback
+        _deferredReloadTimer = new Timer { Interval = OwnWriteGraceMs };
+        _deferredReloadTimer.Tick += OnDeferredReloadTick;
 
         Text = WindowTitle;
         FormBorderStyle = FormBorderStyle.None;
@@ -236,6 +240,7 @@ internal sealed class OverlayForm : Form
         if (disposing)
         {
             _watcher.Dispose();
+            _deferredReloadTimer.Dispose();
             _renderer.Dispose();
         }
 
@@ -246,8 +251,12 @@ internal sealed class OverlayForm : Form
     /// <summary>Configurações mudaram no disco (gravadas pela janela de personalização).</summary>
     private void ReloadSettings()
     {
-        if (Environment.TickCount64 < _ignoreReloadUntil)
+        long remainingDelay = _deferReloadUntil - Environment.TickCount64;
+        if (remainingDelay > 0)
         {
+            _deferredReloadTimer.Stop();
+            _deferredReloadTimer.Interval = (int)Math.Min(remainingDelay, OwnWriteGraceMs);
+            _deferredReloadTimer.Start();
             return;
         }
 
@@ -377,8 +386,15 @@ internal sealed class OverlayForm : Form
 
     private void SaveSettings()
     {
-        _ignoreReloadUntil = Environment.TickCount64 + OwnWriteGraceMs;
+        _deferReloadUntil = Environment.TickCount64 + OwnWriteGraceMs;
         SettingsStore.Save(_settings);
+    }
+
+    /// <summary>Executa a recarga que foi adiada após uma gravação do próprio widget.</summary>
+    private void OnDeferredReloadTick(object? sender, EventArgs e)
+    {
+        _deferredReloadTimer.Stop();
+        ReloadSettings();
     }
 
     /// <summary>Aplica "ignorar o mouse" (click-through) e opacidade. Ambos exigem janela "layered".</summary>
