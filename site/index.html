@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InfoTech — CPU, GPU e RAM em tempo real no Windows 11</title>
+  <meta name="description" content="Widget flutuante e leve para Windows 11 que mostra uso e temperatura de CPU, GPU e RAM em tempo real. Grátis, sem internet e sem telemetria.">
+  <meta name="theme-color" content="#07090d">
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Sora:wght@500;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // Liga o estado "escondido antes de animar" só com JS e sem "reduzir movimento".
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("motion");
+  </script>
+</head>
+<body>
+
+<!-- Logo reutilizável: quadrado arredondado azul + linha de pulso (mesmo desenho de tools/gerar-icone.ps1) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4cc2ff"/><stop offset="1" stop-color="#005fb8"/>
+    </linearGradient>
+    <symbol id="logo" viewBox="0 0 100 100">
+      <rect x="4" y="4" width="92" height="92" rx="22" fill="url(#lg)"/>
+      <polyline points="16,56 34,56 44,30 57,76 67,46 84,46" fill="none" stroke="#fff" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="header" id="top">
+  <div class="container header-in">
+    <a class="brand" href="#top" aria-label="InfoTech, início"><svg><use href="#logo"/></svg>InfoTech</a>
+    <nav class="nav" id="nav" aria-label="Seções">
+      <span class="hl" aria-hidden="true"></span>
+      <a href="#leveza">Leveza</a>
+      <a href="#recursos">Recursos</a>
+      <a href="#personalizar">Personalizar</a>
+      <a href="#arquitetura">Como funciona</a>
+      <a href="#perguntas">Perguntas</a>
+    </nav>
+    <div class="header-cta">
+      <a class="btn btn-ghost btn-sm" href="https://github.com/gidelmarjr-art/InfoTech" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn btn-primary btn-sm" href="https://github.com/gidelmarjr-art/InfoTech/releases/latest">Baixar</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section class="hero" data-scope data-now>
+    <div class="container">
+      <div class="hero-text">
+        <span class="pill m-up" style="--y:10px;--d:0s"><b>v1.0.2</b> Agora com instalador para Windows 11</span>
+        <h1 class="reveal" data-reveal aria-label="Seu PC em tempo real, sem pesar nada.">Seu PC em tempo real, <span class="accent">sem pesar nada.</span></h1>
+        <p class="lead m-up" style="--y:15px;--dur:.6s;--d:.45s">Um widget flutuante que mostra uso e temperatura de CPU, GPU e RAM por cima de qualquer janela. Fica no seu canto, não rouba o clique e usa só 9 MB de memória no modo básico.</p>
+        <div class="hero-actions m-up" style="--y:15px;--dur:.6s;--d:.6s">
+          <a class="btn btn-primary" href="https://github.com/gidelmarjr-art/InfoTech/releases/latest">
+            <svg class="down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>
+            Baixar para Windows
+          </a>
+          <a class="btn btn-ghost" href="#arquitetura">
+            Ver como funciona
+            <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+        </div>
+        <div class="hero-meta m-up" style="--y:15px;--dur:.6s;--d:.7s">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5L20 7"/></svg>Grátis</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5L20 7"/></svg>Sem internet e sem telemetria</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5L20 7"/></svg>Windows 11 · x64 · 36 MB</span>
+        </div>
+      </div>
+
+      <div class="stage-wrap m-up" style="--y:30px;--dur:.8s;--d:.75s">
+        <div class="desk" id="desk">
+          <div class="desk-window"><img src="img/configuracoes-inicio.png" alt="Janela de configurações do InfoTech, página Início, com a prévia do widget e os cartões Métricas, Aparência e Comportamento" width="962" height="767"></div>
+          <div class="widget" id="widget" role="img" aria-label="Widget do InfoTech com valores de demonstração">
+            <span class="g"><span class="k">CPU</span><span class="v" data-m="cpu">13%</span><span class="v" data-m="cput">58°</span></span>
+            <span class="g"><span class="k">GPU</span><span class="v" data-m="gpu">8%</span><span class="v" data-m="gput">49°</span></span>
+            <span class="g"><span class="k">RAM</span><span class="v" data-m="ram">61%</span></span>
+          </div>
+          <span class="widget-tag">valores de demonstração</span>
+          <div class="taskbar" aria-hidden="true"><i></i><i></i><i class="app"></i><i></i><i></i><i></i></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAIXA INFINITA -->
+  <section class="strip" aria-label="Tecnologias">
+    <p>Feito com</p>
+    <div class="mq" id="mq">
+      <div class="mq-track">
+        <span class="chip"><i></i>C#</span>
+        <span class="chip"><i></i>.NET 10</span>
+        <span class="chip"><i></i>Windows Forms</span>
+        <span class="chip"><i></i>GDI+</span>
+        <span class="chip"><i></i>P/Invoke</span>
+        <span class="chip"><i></i>PDH</span>
+        <span class="chip"><i></i>LibreHardwareMonitor</span>
+        <span class="chip"><i></i>Segoe Fluent Icons</span>
+        <span class="chip"><i></i>Inno Setup</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- LEVEZA -->
+  <section class="sec" id="leveza" data-scope>
+    <div class="container m-fade">
+      <div class="sec-head">
+        <span class="pill m-up" style="--d:0s"><span class="dot"></span>Leveza medida</span>
+        <h2 class="m-up" style="--d:.1s">Números de verdade, não promessa</h2>
+        <p class="m-up" style="--d:.2s">Cada versão é medida na memória privada do processo, a mesma coluna do Gerenciador de Tarefas. Leveza é o requisito número 1 do projeto.</p>
+      </div>
+      <div class="stats">
+        <div class="stat m-up" style="--d:.1s"><strong>9<small>MB</small></strong><span>de RAM mostrando CPU e RAM</span></div>
+        <div class="stat m-up" style="--d:.2s"><strong>38<small>MB</small></strong><span>com tudo ligado, temperaturas incluídas</span></div>
+        <div class="stat m-up" style="--d:.3s"><strong>0,1<small>%</small></strong><span>de uso médio do processador</span></div>
+        <div class="stat m-up" style="--d:.4s"><strong>0,8<small>s</small></strong><span>para abrir e mostrar os valores</span></div>
+      </div>
+      <div class="chart m-up" style="--d:.2s">
+        <div class="chart-head">
+          <h3>Memória por configuração</h3>
+          <span>Medido em 28/11/2026 · sem administrador</span>
+        </div>
+        <div class="bars">
+          <div class="bar"><span class="label">CPU + RAM</span><span class="track"><i class="fill" style="--v:9;--d:.3s"></i><i class="goal"></i></span><span class="num">9,0 MB</span></div>
+          <div class="bar"><span class="label">+ uso da GPU</span><span class="track"><i class="fill" style="--v:17.5;--d:.4s"></i><i class="goal"></i></span><span class="num">17,5 MB</span></div>
+          <div class="bar"><span class="label">+ temperatura da GPU</span><span class="track"><i class="fill" style="--v:33.3;--d:.5s"></i><i class="goal"></i></span><span class="num">33,3 MB</span></div>
+          <div class="bar"><span class="label">Tudo ligado (padrão)</span><span class="track"><i class="fill" style="--v:38.4;--d:.6s"></i><i class="goal"></i></span><span class="num">38,4 MB</span></div>
+        </div>
+        <div class="chart-foot">
+          <span><i></i>Meta do projeto: 40 MB</span>
+          <span>A biblioteca de temperaturas só entra na memória quando você liga uma temperatura.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RECURSOS -->
+  <section class="sec" id="recursos" data-scope>
+    <div class="container m-fade">
+      <div class="sec-head">
+        <span class="pill m-up" style="--d:0s"><span class="dot"></span>Recursos</span>
+        <h2 class="m-up" style="--d:.1s">Tudo o que você precisa ver, nada que atrapalhe</h2>
+        <p class="m-up" style="--d:.2s">Pensado para jogar, renderizar ou trabalhar com o desempenho sempre à vista, sem abrir o Gerenciador de Tarefas.</p>
+      </div>
+      <div class="features">
+        <article class="feature m-up" style="--d:.1s">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 6 3 3H7l3-3z"/></svg></span>
+          <h3>Sempre visível</h3>
+          <p>Fica acima dos outros apps e da barra de tarefas, sempre ao alcance do olhar.</p>
+        </article>
+        <article class="feature m-up" style="--d:.2s">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg></span>
+          <h3>Arraste e trave</h3>
+          <p>Coloque o widget em qualquer canto, em qualquer monitor. Depois trave a posição para não mover sem querer.</p>
+        </article>
+        <article class="feature m-up" style="--d:.3s">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l7 17 2.5-7.5L21 11z"/></svg></span>
+          <h3>O clique atravessa</h3>
+          <p>Com "ignorar o mouse" ligado, o widget vira só leitura: você clica no que está embaixo dele.</p>
+        </article>
+        <article class="feature m-up" style="--d:.4s">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg></span>
+          <h3>Temperatura sem sustos</h3>
+          <p>Leituras suavizadas por média móvel, em °C ou °F, e alerta em vermelho a partir do limite que você escolher.</p>
+        </article>
+        <article class="feature m-up" style="--d:.5s">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20 2 2 0 0 0 2-2v-.5a2 2 0 0 1 2-2h1.5A4.5 4.5 0 0 0 22 13 10 10 0 0 0 12 2z"/></svg></span>
+          <h3>Do seu jeito</h3>
+          <p>Horizontal ou vertical, tema claro ou escuro, opacidade, tamanho do texto e modo compacto.</p>
+          <div class="swatches" aria-label="Cores de destaque disponíveis"><i style="background:#4cc2ff"></i><i style="background:#6ccb5f"></i><i style="background:#ffb900"></i><i style="background:#ff8c00"></i><i style="background:#e74856"></i><i style="background:#b4a0ff"></i><i style="background:#ffffff"></i></div>
+        </article>
+        <article class="feature m-up" style="--d:.6s">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3M12 8v5M9.5 10.5L12 8l2.5 2.5"/></svg></span>
+          <h3>Começa com o Windows</h3>
+          <p>Abre sozinho ao entrar na sua conta. Se quiser a temperatura da CPU desde o início, pode iniciar como administrador.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- PERSONALIZAR -->
+  <section class="sec" id="personalizar" data-scope>
+    <div class="container m-fade">
+      <div class="sec-head">
+        <span class="pill m-up" style="--d:0s"><span class="dot"></span>Personalizar</span>
+        <h2 class="m-up" style="--d:.1s">Configurações com cara de Windows 11</h2>
+        <p class="m-up" style="--d:.2s">Menu lateral, cartões e ícones Fluent, como nas Configurações do sistema. Cada mudança aparece no widget na hora.</p>
+      </div>
+      <div class="m-up" style="--d:.1s">
+        <div class="tabs" role="tablist" aria-label="Páginas da janela de configurações">
+          <button class="tab" role="tab" aria-selected="true" data-tab="0">Início</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="1">Métricas</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="2">Aparência</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="3">Comportamento</button>
+        </div>
+        <div class="shot-grid" role="tabpanel" id="tabpanel">
+          <div class="shot"><img id="shotImg" src="img/configuracoes-inicio.png" alt="" width="962" height="767" loading="lazy"></div>
+          <div class="shot-copy" id="shotCopy"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ARQUITETURA -->
+  <section class="sec" id="arquitetura" data-scope>
+    <div class="container m-fade">
+      <div class="sec-head">
+        <span class="pill m-up" style="--d:0s"><span class="dot"></span>Como funciona</span>
+        <h2 class="m-up" style="--d:.1s">Leve por arquitetura, não por truque</h2>
+        <p class="m-up" style="--d:.2s">O mesmo executável roda em dois modos. Só o widget fica aberto o tempo todo; a janela de configurações vive em outro processo e devolve toda a memória ao fechar.</p>
+      </div>
+      <div class="arch" id="arch">
+        <div class="arch-col l">
+          <span class="tag">Sempre aberto</span>
+          <h3>Modo widget</h3>
+          <p>O que fica rodando enquanto você usa o PC.</p>
+          <ul>
+            <li>Desenha direto na janela com GDI+, sem pilha de controles</li>
+            <li>Lê os sensores fora da interface, no máximo 1 vez por segundo</li>
+            <li>Só redesenha quando algum número muda</li>
+            <li>Pausa a leitura quando está oculto</li>
+          </ul>
+        </div>
+        <div class="arch-mid" aria-hidden="true">
+          <svg class="lines" viewBox="0 0 150 60" preserveAspectRatio="none">
+            <defs><linearGradient id="gl" gradientUnits="userSpaceOnUse" x1="0" x2="150"><stop offset="0" stop-color="transparent"/><stop offset=".5" style="stop-color:var(--brand)"/><stop offset="1" stop-color="transparent"/></linearGradient></defs>
+            <path d="M0 30 H150" style="stroke:var(--line)" fill="none"/>
+            <path class="dash" d="M150 30 H0" stroke="url(#gl)" stroke-width="2" fill="none" style="--atraso:.7s"/>
+          </svg>
+          <div class="json">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 14l-1.5 1.5L9 17M15 14l1.5 1.5L15 17"/></svg>
+            <b>settings.json</b>
+            o painel grava,<br>o widget relê
+          </div>
+        </div>
+        <div class="arch-col r">
+          <span class="tag">Abre e fecha</span>
+          <h3>Modo <code>--settings</code></h3>
+          <p>A janela de personalização, aberta pelo ícone da bandeja.</p>
+          <ul>
+            <li>Roda em um processo separado do widget</li>
+            <li>Ao fechar, o processo encerra por completo</li>
+            <li>A comunicação é só pelo arquivo de configurações</li>
+            <li>O widget percebe a mudança e recarrega sozinho</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PERGUNTAS -->
+  <section class="sec" id="perguntas" data-scope data-amount=".15">
+    <div class="container m-fade">
+      <div class="sec-head">
+        <span class="pill m-up" style="--d:0s"><span class="dot"></span>Perguntas</span>
+        <h2 class="m-up" style="--d:.1s">Antes de instalar</h2>
+        <p class="m-up" style="--d:.2s">As dúvidas mais comuns sobre segurança, permissões e consumo.</p>
+      </div>
+      <div class="faq" id="faq">
+        <details style="--x:-80px;--d:0s"><summary><span>01</span>É grátis?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></summary><p class="ans">Sim. O InfoTech é um projeto pessoal, gratuito, sem anúncios e sem conta.</p></details>
+        <details style="--x:80px;--d:.12s"><summary><span>02</span>Por que o Windows mostra um aviso ao instalar?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></summary><p class="ans">O instalador ainda não tem assinatura digital, então o SmartScreen pode alertar na primeira vez. Clique em "Mais informações" e depois em "Executar assim mesmo".</p></details>
+        <details style="--x:-80px;--d:.24s"><summary><span>03</span>Precisa de administrador?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></summary><p class="ans">Não. Uso de CPU, GPU e RAM e a temperatura da GPU funcionam como usuário comum. Só a temperatura da CPU pede administrador, e isso é opcional: sem ele, o widget mostra "—" no lugar.</p></details>
+        <details style="--x:80px;--d:.36s"><summary><span>04</span>O que é o PawnIO que o instalador oferece?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></summary><p class="ans">É o driver usado para ler a temperatura da CPU. O instalador mostra uma caixinha para você decidir; se marcar, ele baixa o instalador oficial do autor na hora. Nada é instalado sem você ver.</p></details>
+        <details style="--x:-80px;--d:.48s"><summary><span>05</span>O app usa a internet ou coleta dados?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></summary><p class="ans">Não. Sem rede, sem telemetria e sem logs em disco. A internet só é usada durante a instalação, e só se você escolher instalar o PawnIO.</p></details>
+        <details style="--x:80px;--d:.6s"><summary><span>06</span>Onde ficam as minhas configurações?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></summary><p class="ans">Em um arquivo em <code>%APPDATA%\InfoTech\settings.json</code>. Desinstalar o app mantém esse arquivo, então suas escolhas voltam se você reinstalar.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="sec" data-scope style="padding-top:24px">
+    <div class="container">
+      <div class="cta m-fade">
+        <svg class="radar" viewBox="0 0 640 320" aria-hidden="true">
+          <defs>
+            <clipPath id="half"><rect width="640" height="320"/></clipPath>
+            <linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--brand);stop-opacity:0"/><stop offset="1" style="stop-color:var(--brand);stop-opacity:.35"/></linearGradient>
+          </defs>
+          <g clip-path="url(#half)"><g class="sweep"><path d="M320 320 L320 20 A300 300 0 0 1 532 108 Z" fill="url(#sw)"/></g></g>
+          <path d="M20 320 A300 300 0 0 1 620 320 M120 320 A200 200 0 0 1 520 320 M220 320 A100 100 0 0 1 420 320" fill="none" style="stroke:var(--line)"/>
+        </svg>
+        <div class="logo-live m-up" style="--d:0s"><span class="ring"></span><svg><use href="#logo"/></svg></div>
+        <h2 class="m-up" style="--d:.1s">Veja o seu PC trabalhar, sem ele trabalhar por isso</h2>
+        <p class="m-up" style="--d:.2s">Instale em poucos cliques. O widget abre no canto da tela e a janela de configurações fica a um clique na bandeja.</p>
+        <a class="btn btn-primary m-up" style="--d:.3s" href="https://github.com/gidelmarjr-art/InfoTech/releases/latest">
+          <svg class="down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>
+          Baixar o InfoTech 1.0.2
+        </a>
+        <span class="small-print m-up" style="--d:.4s">Windows 11 · x64 · instalador de 36 MB</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container footer-in">
+    <a class="brand" href="#top"><svg><use href="#logo"/></svg>InfoTech</a>
+    <span>Projeto de portfólio · feito em C# e .NET 10</span>
+    <nav aria-label="Links">
+      <a href="https://github.com/gidelmarjr-art/InfoTech" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/gidelmarjr-art/InfoTech/releases" target="_blank" rel="noopener">Versões</a>
+      <a href="#perguntas">Perguntas</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="main.js"></script>
+</body>
+</html>
