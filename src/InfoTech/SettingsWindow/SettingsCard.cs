@@ -20,6 +20,7 @@ internal sealed class SettingsCard : Panel
     private string? _description;
     private Color _descriptionColor = SettingsTheme.SubText;
     private bool _hover;
+    private bool _updatingLayout;
 
     public SettingsCard(string glyph, string title, string? description, Control? action = null, Action? onClick = null)
     {
@@ -60,6 +61,7 @@ internal sealed class SettingsCard : Panel
         set
         {
             _description = value;
+            PerformLayout();
             Invalidate();
         }
     }
@@ -79,6 +81,8 @@ internal sealed class SettingsCard : Panel
     protected override void OnLayout(LayoutEventArgs levent)
     {
         base.OnLayout(levent);
+
+        UpdateHeight();
 
         if (_action is not null)
         {
@@ -133,33 +137,23 @@ internal sealed class SettingsCard : Panel
             SettingsTheme.Text,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
-        int textLeft = iconLeft + iconWidth + LogicalToDeviceUnits(18);
-        int textRight = _action is not null
-            ? _action.Left - LogicalToDeviceUnits(16)
-            : Width - LogicalToDeviceUnits(_clickable ? 48 : 16);
-        int textWidth = Math.Max(10, textRight - textLeft);
-
-        const TextFormatFlags lineFlags =
-            TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding;
-
-        int titleHeight = TextRenderer.MeasureText(_title, Font).Height;
+        TextLayout layout = GetTextLayout();
         if (string.IsNullOrEmpty(_description))
         {
-            TextRenderer.DrawText(g, _title, Font, new Rectangle(textLeft, 0, textWidth, Height), SettingsTheme.Text,
-                lineFlags | TextFormatFlags.VerticalCenter);
+            TextRenderer.DrawText(g, _title, Font, new Rectangle(layout.Left, 0, layout.Width, Height), SettingsTheme.Text,
+                SingleLineFlags | TextFormatFlags.VerticalCenter);
         }
         else
         {
-            int descHeight = TextRenderer.MeasureText(_description, SettingsTheme.Caption).Height;
-            int top = (Height - titleHeight - descHeight - LogicalToDeviceUnits(2)) / 2;
-            TextRenderer.DrawText(g, _title, Font, new Rectangle(textLeft, top, textWidth, titleHeight), SettingsTheme.Text, lineFlags);
+            int top = (Height - layout.TitleHeight - layout.DescriptionHeight - LogicalToDeviceUnits(2)) / 2;
+            TextRenderer.DrawText(g, _title, Font, new Rectangle(layout.Left, top, layout.Width, layout.TitleHeight), SettingsTheme.Text, MultiLineFlags);
             TextRenderer.DrawText(
                 g,
                 _description,
                 SettingsTheme.Caption,
-                new Rectangle(textLeft, top + titleHeight + LogicalToDeviceUnits(2), textWidth, descHeight),
+                new Rectangle(layout.Left, top + layout.TitleHeight + LogicalToDeviceUnits(2), layout.Width, layout.DescriptionHeight),
                 _descriptionColor,
-                lineFlags);
+                MultiLineFlags);
         }
 
         if (_clickable)
@@ -173,4 +167,52 @@ internal sealed class SettingsCard : Panel
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
     }
+
+    private static readonly TextFormatFlags SingleLineFlags =
+        TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
+
+    private static readonly TextFormatFlags MultiLineFlags =
+        TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.NoPadding;
+
+    private void UpdateHeight()
+    {
+        if (_updatingLayout || Width <= 0)
+        {
+            return;
+        }
+
+        TextLayout layout = GetTextLayout();
+        int verticalPadding = LogicalToDeviceUnits(24);
+        int contentHeight = string.IsNullOrEmpty(_description)
+            ? layout.TitleHeight
+            : layout.TitleHeight + layout.DescriptionHeight + LogicalToDeviceUnits(2);
+        int actionHeight = _action?.Height ?? 0;
+        int desiredHeight = Math.Max(LogicalToDeviceUnits(_description is null ? 60 : 72), Math.Max(contentHeight, actionHeight) + verticalPadding);
+
+        if (Height != desiredHeight)
+        {
+            _updatingLayout = true;
+            Height = desiredHeight;
+            _updatingLayout = false;
+        }
+    }
+
+    private TextLayout GetTextLayout()
+    {
+        int iconLeft = LogicalToDeviceUnits(18);
+        int iconWidth = LogicalToDeviceUnits(22);
+        int left = iconLeft + iconWidth + LogicalToDeviceUnits(18);
+        int right = _action is not null
+            ? Width - LogicalToDeviceUnits(32) - _action.Width
+            : Width - LogicalToDeviceUnits(_clickable ? 48 : 16);
+        int width = Math.Max(LogicalToDeviceUnits(80), right - left);
+
+        int titleHeight = TextRenderer.MeasureText(_title, Font, new Size(width, int.MaxValue), MultiLineFlags).Height;
+        int descriptionHeight = string.IsNullOrEmpty(_description)
+            ? 0
+            : TextRenderer.MeasureText(_description, SettingsTheme.Caption, new Size(width, int.MaxValue), MultiLineFlags).Height;
+        return new TextLayout(left, width, titleHeight, descriptionHeight);
+    }
+
+    private readonly record struct TextLayout(int Left, int Width, int TitleHeight, int DescriptionHeight);
 }

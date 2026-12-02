@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 using InfoTech.Native;
+using InfoTech.SettingsWindow;
 using InfoTech.Ui;
 using InfoTech.Updates;
 
@@ -36,7 +37,9 @@ internal sealed class TrayController : IDisposable
         _menu = new ContextMenuStrip
         {
             Renderer = new FluentMenuRenderer(),
-            ShowImageMargin = true,
+            // O renderer reserva a coluna dos ícones; a margem padrão mudava a posição do texto
+            // dependendo de onde o mesmo menu era aberto.
+            ShowImageMargin = false,
             ShowCheckMargin = false,
             ImageScalingSize = new Size(24, 24),
             BackColor = FluentMenuRenderer.Background,
@@ -60,8 +63,9 @@ internal sealed class TrayController : IDisposable
         }
 
         _menu.Items.Add(new ToolStripSeparator());
-        _menu.Items.Add(CreateItem("Sair", FluentIcons.Power, () => _overlay.Close()));
+        _menu.Items.Add(CreateItem("Sair", FluentIcons.Power, ExitApplication));
         _menu.Opening += OnMenuOpening;
+        _menu.Closed += OnMenuClosed;
         _menu.HandleCreated += OnMenuHandleCreated;
 
         // Logo do app no tamanho dos ícones pequenos (bandeja), conforme o DPI.
@@ -75,6 +79,7 @@ internal sealed class TrayController : IDisposable
             Visible = true,
         };
         _icon.MouseClick += OnIconMouseClick;
+        _icon.MouseDown += OnIconMouseDown;
 
         _overlay.ContextMenuStrip = _menu;
         _overlay.VisibleChanged += OnOverlayVisibleChanged;
@@ -82,7 +87,9 @@ internal sealed class TrayController : IDisposable
 
     public void Dispose()
     {
+        _menu.Closed -= OnMenuClosed;
         _icon.MouseClick -= OnIconMouseClick;
+        _icon.MouseDown -= OnIconMouseDown;
         _overlay.VisibleChanged -= OnOverlayVisibleChanged;
         _icon.Visible = false;
         _icon.Dispose();
@@ -96,7 +103,8 @@ internal sealed class TrayController : IDisposable
         {
             Tag = glyph,
             // Altura parecida com a dos menus do Windows 11.
-            Padding = new Padding(0, 5, 0, 5),
+            // Reserva uma coluna fixa: ícone à esquerda e texto alinhado em todos os itens.
+            Padding = new Padding(36, 5, 12, 5),
         };
 
     private void OnMenuHandleCreated(object? sender, EventArgs e)
@@ -112,6 +120,8 @@ internal sealed class TrayController : IDisposable
 
     private void OnMenuOpening(object? sender, CancelEventArgs e)
     {
+        _overlay.SetContextMenuOpen(true);
+
         // Texto e ícone dizem o que o clique vai fazer (em vez de uma marca que confundia).
         bool visible = _overlay.Visible;
         _showItem.Text = visible ? "Ocultar widget" : "Mostrar widget";
@@ -120,6 +130,8 @@ internal sealed class TrayController : IDisposable
         _clickThroughItem.Checked = _overlay.ClickThrough;
         _topMostItem.Checked = _overlay.AlwaysOnTop;
     }
+
+    private void OnMenuClosed(object? sender, ToolStripDropDownClosedEventArgs e) => _overlay.SetContextMenuOpen(false);
 
     private void OnIconMouseClick(object? sender, MouseEventArgs e)
     {
@@ -131,6 +143,15 @@ internal sealed class TrayController : IDisposable
         }
     }
 
+    private void OnIconMouseDown(object? sender, MouseEventArgs e)
+    {
+        if (e.Button == MouseButtons.Right)
+        {
+            // Fecha o menu que pode estar aberto sobre o widget antes de o NotifyIcon abri-lo na bandeja.
+            _menu.Close();
+        }
+    }
+
     private void OnOverlayVisibleChanged(object? sender, EventArgs e)
     {
         _icon.Text = _overlay.Visible
@@ -139,6 +160,19 @@ internal sealed class TrayController : IDisposable
     }
 
     private void ToggleOverlay() => _overlay.Visible = !_overlay.Visible;
+
+    /// <summary>Fecha também o painel em processo separado antes de encerrar o widget.</summary>
+    private void ExitApplication()
+    {
+        nint settingsWindow = NativeMethods.FindWindow(null, SettingsForm.WindowTitle);
+        if (settingsWindow != 0)
+        {
+            // WM_CLOSE percorre o fechamento normal do formulário, incluindo a gravação pendente.
+            NativeMethods.SendMessage(settingsWindow, NativeMethods.WM_CLOSE, 0, 0);
+        }
+
+        _overlay.Close();
+    }
 
     /// <summary>Consulta a última Release só após o usuário pedir; nunca há verificação em segundo plano.</summary>
     private async void CheckForUpdates()

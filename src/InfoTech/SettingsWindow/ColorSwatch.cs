@@ -1,7 +1,9 @@
+using System;
 using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using InfoTech.Ui;
 
 namespace InfoTech.SettingsWindow;
 
@@ -18,10 +20,12 @@ internal sealed class ColorSwatch : Control
             true);
         SwatchColor = color;
         AccessibleName = name;
-        Size = new Size(30, 30);
-        Margin = new Padding(0, 0, 6, 0);
+        AccessibleDescription = "Escolher cor de destaque " + name;
+        Size = new Size(28, 28);
+        Margin = new Padding(0, 0, 3, 0);
         BackColor = Color.Transparent;
         Cursor = Cursors.Hand;
+        TabStop = true;
     }
 
     public Color SwatchColor { get; }
@@ -59,6 +63,25 @@ internal sealed class ColorSwatch : Control
             using var ring = new Pen(SettingsTheme.Text, LogicalToDeviceUnits(2));
             int r = LogicalToDeviceUnits(1);
             g.DrawEllipse(ring, r, r, Width - (r * 2) - 1, Height - (r * 2) - 1);
+
+            Color checkColor = SwatchColor.GetBrightness() > 0.65f ? Color.Black : Color.White;
+            TextRenderer.DrawText(
+                g,
+                FluentIcons.CheckMark,
+                SettingsTheme.SmallIcon,
+                new Rectangle(0, 0, Width, Height),
+                checkColor,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        }
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.KeyCode is Keys.Enter or Keys.Space)
+        {
+            OnClick(EventArgs.Empty);
+            e.Handled = true;
         }
     }
 }

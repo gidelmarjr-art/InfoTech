@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using InfoTech.Native;
 using InfoTech.Rendering;
@@ -34,11 +35,15 @@ internal sealed class OverlayForm : Form
     private readonly object _snapshotLock = new();
     private readonly Action _applyLatestSnapshot;
     private readonly NativeMethods.WinEventProc _foregroundChanged;
+    private readonly NativeMethods.LowLevelMouseProc _mouseButtonPressed;
 
     private AppSettings _settings;
     private SensorSnapshot _latestSnapshot;
     private nint _foregroundHook;
+    private nint _menuForegroundHook;
+    private nint _menuMouseHook;
     private long _deferReloadUntil;
+    private bool _contextMenuOpen;
 
     public OverlayForm(AppSettings settings, SensorService sensors)
     {
@@ -46,6 +51,7 @@ internal sealed class OverlayForm : Form
         _sensors = sensors;
         _applyLatestSnapshot = ApplyLatestSnapshot;
         _foregroundChanged = OnForegroundChanged; // mantido em campo para o GC não coletar o callback
+        _mouseButtonPressed = OnLowLevelMouseButtonPressed;
         _deferredReloadTimer = new Timer { Interval = OwnWriteGraceMs };
         _deferredReloadTimer.Tick += OnDeferredReloadTick;
 
@@ -133,6 +139,39 @@ internal sealed class OverlayForm : Form
         BringToTopMost();
     }
 
+    /// <summary>Evita que o reforço de "sempre visível" cubra o menu de contexto do próprio app.</summary>
+    public void SetContextMenuOpen(bool open)
+    {
+        _contextMenuOpen = open;
+        if (open)
+        {
+            // Mesmo com "Sempre visível" desligado, observa temporariamente a troca para outro app.
+            // Menus de janelas sem ativação podem permanecer abertos sem esse aviso.
+            if (_foregroundHook == 0 && _menuForegroundHook == 0)
+            {
+                _menuForegroundHook = NativeMethods.SetWinEventHook(
+                    NativeMethods.EVENT_SYSTEM_FOREGROUND,
+                    NativeMethods.EVENT_SYSTEM_FOREGROUND,
+                    0,
+                    _foregroundChanged,
+                    0,
+                    0,
+                    NativeMethods.WINEVENT_OUTOFCONTEXT | NativeMethods.WINEVENT_SKIPOWNPROCESS);
+            }
+
+            if (_menuMouseHook == 0)
+            {
+                _menuMouseHook = NativeMethods.SetWindowsHookEx(NativeMethods.WH_MOUSE_LL, _mouseButtonPressed, 0, 0);
+            }
+        }
+        else
+        {
+            RemoveMenuForegroundHook();
+            RemoveMenuMouseHook();
+            BringToTopMost();
+        }
+    }
+
     /// <summary>Não rouba o foco do app que o usuário está usando.</summary>
     protected override bool ShowWithoutActivation => true;
 
@@ -211,6 +250,14 @@ internal sealed class OverlayForm : Form
     {
         base.OnMouseDown(e);
 
+        if (e.Button == MouseButtons.Right)
+        {
+            // Se o mesmo menu estiver aberto pela bandeja, fecha-o antes de o WinForms abri-lo neste ponto.
+            // ContextMenuStrip é uma instância compartilhada e só pode estar visível em um lugar por vez.
+            ContextMenuStrip?.Close();
+            return;
+        }
+
         if (e.Button == MouseButtons.Left && !_settings.Locked)
         {
             // Entrega o arraste ao Windows como se fosse a barra de título. Retorna ao soltar o mouse.
@@ -231,6 +278,8 @@ internal sealed class OverlayForm : Form
         _sensors.Stop();
         _watcher.SettingsChanged -= ReloadSettings;
         RemoveForegroundHook();
+        RemoveMenuForegroundHook();
+        RemoveMenuMouseHook();
         SavePosition();
         base.OnFormClosed(e);
     }
@@ -245,6 +294,8 @@ internal sealed class OverlayForm : Form
         }
 
         RemoveForegroundHook();
+        RemoveMenuForegroundHook();
+        RemoveMenuMouseHook();
         base.Dispose(disposing);
     }
 
@@ -455,15 +506,87 @@ internal sealed class OverlayForm : Form
         }
     }
 
+    private void RemoveMenuForegroundHook()
+    {
+        if (_menuForegroundHook != 0)
+        {
+            NativeMethods.UnhookWinEvent(_menuForegroundHook);
+            _menuForegroundHook = 0;
+        }
+    }
+
+    private void RemoveMenuMouseHook()
+    {
+        if (_menuMouseHook != 0)
+        {
+            NativeMethods.UnhookWindowsHookEx(_menuMouseHook);
+            _menuMouseHook = 0;
+        }
+    }
+
     private void OnForegroundChanged(
         nint hook, uint eventType, nint hwnd, int idObject, int idChild, uint eventThread, uint eventTime)
     {
+        if (_contextMenuOpen)
+        {
+            try
+            {
+                BeginInvoke((Action)CloseContextMenuAfterFocusChange);
+            }
+            catch (InvalidOperationException)
+            {
+                // A janela encerrou entre o evento nativo e o despacho para a UI.
+            }
+
+            return;
+        }
+
         BringToTopMost();
     }
 
+    private void CloseContextMenuAfterFocusChange()
+    {
+        if (_contextMenuOpen)
+        {
+            ContextMenuStrip?.Close();
+        }
+    }
+
+    private nint OnLowLevelMouseButtonPressed(int code, nint wParam, nint lParam)
+    {
+        if (code >= 0 && _contextMenuOpen && IsMouseButtonDown((int)wParam))
+        {
+            NativeMethods.MSLLHOOKSTRUCT data = Marshal.PtrToStructure<NativeMethods.MSLLHOOKSTRUCT>(lParam);
+            var point = new Point(data.X, data.Y);
+            try
+            {
+                BeginInvoke((Action)(() => CloseContextMenuIfClickedOutside(point)));
+            }
+            catch (InvalidOperationException)
+            {
+                // O formulário foi fechado entre o clique global e o despacho para a UI.
+            }
+        }
+
+        return NativeMethods.CallNextHookEx(_menuMouseHook, code, wParam, lParam);
+    }
+
+    private void CloseContextMenuIfClickedOutside(Point point)
+    {
+        if (_contextMenuOpen && (ContextMenuStrip is null || !ContextMenuStrip.Bounds.Contains(point)))
+        {
+            ContextMenuStrip?.Close();
+        }
+    }
+
+    private static bool IsMouseButtonDown(int message) => message is NativeMethods.WM_LBUTTONDOWN
+        or NativeMethods.WM_RBUTTONDOWN
+        or NativeMethods.WM_MBUTTONDOWN
+        or NativeMethods.WM_XBUTTONDOWN;
+
     private void BringToTopMost()
     {
-        if (!_settings.AlwaysOnTop || !IsHandleCreated || !Visible)
+        if (!_settings.AlwaysOnTop || !IsHandleCreated || !Visible || _contextMenuOpen)
         {
             return;
         }
