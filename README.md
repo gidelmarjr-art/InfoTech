@@ -22,7 +22,7 @@ inspirado no widget "Desempenho" do Xbox Game Bar.
 - **Modo travado:** o mouse atravessa o widget, que não atrapalha o que está por baixo.
 - **Personalizável:** escolha as métricas e a ordem, layout horizontal ou vertical, tema claro, escuro ou do sistema, cor de destaque, opacidade, tamanho do texto, °C ou °F e alerta de temperatura.
 - **Visual do Windows 11:** janela de configurações no estilo das Configurações do Windows, menu da bandeja escuro com cantos arredondados e ícones Segoe Fluent.
-- **Sem rede e sem telemetria.** Nada sai do seu computador.
+- **Sem telemetria e sem rede automática.** A consulta opcional por atualizações só acessa o GitHub quando você pede.
 
 ## Capturas de tela
 

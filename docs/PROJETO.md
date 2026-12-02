@@ -46,6 +46,7 @@ O projeto é de **uso pessoal e de portfólio** do autor.
 | RF-15 | Em **Comportamento**: travar posição, iniciar com o Windows, intervalo de atualização, unidade de temperatura (°C ou °F) e limites de alerta (por exemplo, mudar de cor acima de 80 °C). |
 | RF-16 | As mudanças feitas na janela aparecem no widget em tempo real (o painel grava o `settings.json` e o widget recarrega). |
 | RF-17 | O menu da bandeja tem o item "Configurar", que abre a janela de personalização em um processo separado. |
+| RF-18 | A bandeja e a seção **Sobre** permitem verificar manualmente se existe uma nova Release do InfoTech. |
 
 ## 4. Requisitos não funcionais
 
@@ -58,7 +59,7 @@ Os valores abaixo são **metas de projeto**, a serem medidas (seção 14), não 
 | RNF-03 | Intervalo de atualização padrão: 1 segundo. |
 | RNF-04 | Abrir em menos de 1 segundo. |
 | RNF-05 | Estável por 24 horas sem aumento contínuo de memória. |
-| RNF-06 | Sem acesso à rede e sem telemetria. |
+| RNF-06 | Sem telemetria e sem acesso automático à rede. Exceções: download opcional do PawnIO durante a instalação (D-13) e consulta manual de atualizações, iniciada exclusivamente pelo usuário (D-14). |
 | RNF-07 | Nítido em qualquer escala de tela (DPI per-monitor). |
 | RNF-08 | A janela de personalização não pode aumentar a memória do processo do widget: ela roda em outro processo, que encerra ao fechar a janela. |
 | RNF-09 | Com temperatura e GPU desligadas nas configurações, a LibreHardwareMonitorLib não é carregada no processo do widget. |
@@ -81,6 +82,7 @@ Os valores abaixo são **metas de projeto**, a serem medidas (seção 14), não 
 | D-11 | Ajustes de runtime no `.csproj`: GC não concorrente e `InvariantGlobalization=true` | Evita uma thread extra de coleta e o carregamento de dados de cultura (números formatados manualmente) | Configurações padrão |
 | D-12 | `EmptyWorkingSet` fica como **último recurso**, só depois de medir sem ele | O efeito é em parte cosmético: o Windows manda páginas ao disco e elas voltam sob demanda | Usar desde o início |
 | D-13 | **Instalador (Inno Setup) oferece instalar o PawnIO**: caixinha marcada "Instalar o driver PawnIO"; se marcada, o instalador baixa o `PawnIO_setup.exe` do link oficial do autor e o executa (decidido pelo usuário em 29/11/2026) | O instalador assinado do PawnIO não tem licença de redistribuição ("All rights reserved"), então não é embutido; baixar na hora usa o arquivo oficial. A internet é usada só durante a instalação; o app continua sem rede (RNF-06) | Embutir o instalador do PawnIO; só abrir o site |
+| D-14 | **Atualizações por consulta manual ao GitHub Releases**: a bandeja e a seção Sobre consultam a última Release somente após clique explícito do usuário; esta primeira etapa apenas informa o resultado, sem baixar nem instalar arquivos | Melhora a descoberta de versões sem polling, telemetria ou custo residente. Download e execução do instalador serão tratados em uma etapa posterior, com validação de integridade | Consultar periodicamente em segundo plano; autoatualizador próprio nesta etapa |
 
 > Pontos que **precisam ser validados na prática** antes de dar como certos: (a) se `GetSystemTimes` fica próximo o suficiente do número do Gerenciador de Tarefas, que usa outro cálculo; (b) quais sensores de GPU a LHM entrega no notebook do usuário (principalmente GPU integrada); (c) se o uso de GPU pelos contadores "GPU Engine" do Windows é leve o bastante para dispensar a LHM quando só o GPU % estiver ligado (decisão D-03 depende disso); (d) ~~o resultado do teste de runtime da D-09~~ (feito em 28/11/2026: .NET 10).
 

@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using InfoTech.Sensors;
 using InfoTech.Settings;
 using InfoTech.Ui;
+using InfoTech.Updates;
 
 namespace InfoTech.SettingsWindow;
 
@@ -19,7 +20,11 @@ internal sealed class AboutPage : SettingsPage
         string versionText = version is null ? "" : $"{version.Major}.{version.Minor}.{version.Build}";
 
         AddCard(FluentIcons.Info, "InfoTech " + versionText,
-            "Widget leve de CPU, GPU e RAM para Windows 11. Sem rede e sem telemetria.");
+            "Widget leve de CPU, GPU e RAM para Windows 11. Sem telemetria.");
+
+        AddSection("Atualizações");
+        AddCard(FluentIcons.Update, "Verificar atualizações", "Consulta o GitHub somente quando você clicar.",
+            CreateButton("Verificar agora", CheckForUpdates));
 
         AddSection("Temperatura da CPU");
         bool pawnIo = CpuTemperatureSupport.IsPawnIoInstalled();
@@ -54,6 +59,11 @@ internal sealed class AboutPage : SettingsPage
         };
         button.Click += (_, _) => onClick();
         return button;
+    }
+
+    private async void CheckForUpdates()
+    {
+        await UpdateDialog.ShowAsync(this);
     }
 
     private static void OpenShell(string target)

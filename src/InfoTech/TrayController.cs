@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using InfoTech.Native;
 using InfoTech.Ui;
+using InfoTech.Updates;
 
 namespace InfoTech;
 
@@ -50,6 +51,7 @@ internal sealed class TrayController : IDisposable
         _menu.Items.Add(_topMostItem);
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add(CreateItem("Configurações", FluentIcons.Settings, OpenSettings));
+        _menu.Items.Add(CreateItem("Verificar atualizações…", FluentIcons.Update, CheckForUpdates));
 
         // D-05: o app abre sem administrador; a elevação é opcional e libera a temperatura da CPU.
         if (!Program.IsElevated)
@@ -137,6 +139,12 @@ internal sealed class TrayController : IDisposable
     }
 
     private void ToggleOverlay() => _overlay.Visible = !_overlay.Visible;
+
+    /// <summary>Consulta a última Release só após o usuário pedir; nunca há verificação em segundo plano.</summary>
+    private async void CheckForUpdates()
+    {
+        await UpdateDialog.ShowAsync(_overlay);
+    }
 
     /// <summary>
     /// Relança o app com elevação (UAC). Se o usuário cancelar, nada muda. Se aceitar, este processo
