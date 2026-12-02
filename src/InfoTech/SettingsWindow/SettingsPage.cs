@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using InfoTech.Native;
 
 namespace InfoTech.SettingsWindow;
 
@@ -26,6 +27,7 @@ internal abstract class SettingsPage : FlowLayoutPanel
         FlowDirection = FlowDirection.TopDown;
         WrapContents = false;
         AutoScroll = true;
+        HorizontalScroll.Enabled = false;
         BackColor = SettingsTheme.Window;
         // Respiro generoso nas bordas (pedido do usuário em 28/11/2026).
         Padding = new Padding(40, 24, 40, 0);
@@ -91,6 +93,7 @@ internal abstract class SettingsPage : FlowLayoutPanel
     protected override void OnClientSizeChanged(EventArgs e)
     {
         base.OnClientSizeChanged(e);
+        HorizontalScroll.Enabled = false;
         HorizontalScroll.Maximum = 0; // nunca rola na horizontal
         int width = ContentWidth();
         SuspendLayout();
@@ -100,18 +103,36 @@ internal abstract class SettingsPage : FlowLayoutPanel
         }
 
         ResumeLayout();
+        // O FlowLayoutPanel mantém a posição e a área virtual do tamanho anterior. Ao restaurar
+        // uma janela, isso poderia deixar uma faixa vazia abaixo do último cartão.
+        AutoScrollPosition = Point.Empty;
+        PerformLayout();
+    }
+
+    protected override void OnLayout(LayoutEventArgs levent)
+    {
+        base.OnLayout(levent);
+
+        if (!IsHandleCreated)
+            return;
+
+        HorizontalScroll.Value = 0;
+        HorizontalScroll.Maximum = 0;
+        NativeMethods.ShowScrollBar(Handle, NativeMethods.SB_HORZ, false);
     }
 
     /// <summary>
-    /// Largura dos cartões. Sempre desconta a barra de rolagem vertical (mesmo quando ela ainda não
-    /// apareceu), para os cartões nunca passarem da borda e não surgir rolagem horizontal.
+    /// Largura dos cartões, limitada para não ficar excessiva em telas grandes.
     /// </summary>
     private int ContentWidth()
     {
-        int scrollBar = VerticalScroll.Visible ? 0 : SystemInformation.VerticalScrollBarWidth;
+        // Reserva a largura da barra vertical mesmo antes de ela aparecer. Assim, ao restaurar a
+        // janela, os cartões não avançam sobre essa área e o FlowLayoutPanel não cria rolagem horizontal.
+        int scrollBar = SystemInformation.VerticalScrollBarWidth;
         int available = ClientSize.Width - Padding.Horizontal - scrollBar;
         return Math.Max(200, Math.Min(available, LogicalToDeviceUnits(MaxContentWidth)));
     }
+
 
     // ---- Atalhos para controles comuns ----
 

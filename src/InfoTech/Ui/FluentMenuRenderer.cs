@@ -1,3 +1,4 @@
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -22,6 +23,11 @@ internal sealed class FluentMenuRenderer : ToolStripRenderer
 
     private const TextFormatFlags IconFlags =
         TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter;
+
+    // A margem do ícone é desenhada pelo próprio renderer. Assim, ícones e textos partem sempre das
+    // mesmas colunas, tanto no menu da bandeja quanto no menu aberto sobre o widget.
+    private const int IconLeft = 10;
+    private const int IconWidth = 20;
 
     private readonly Font _iconFont = FluentIcons.CreateFont(11f);
     private readonly SolidBrush _hoverBrush = new(HoverColor);
@@ -67,13 +73,22 @@ internal sealed class FluentMenuRenderer : ToolStripRenderer
     {
         Color color = e.Item.Enabled ? TextColor : DisabledTextColor;
         e.TextColor = color;
-        base.OnRenderItemText(e);
+
+        // Não delegamos para o renderer padrão: ele ignora a coluna reservada no Padding quando não há
+        // ImageMargin e acabava desenhando o texto sobre o ícone em alguns pontos de abertura do menu.
+        int textLeft = Scale(e.Graphics, 40);
+        int textRight = Scale(e.Graphics, 12);
+        var textBounds = new Rectangle(textLeft, 0, Math.Max(1, e.Item.Width - textLeft - textRight), e.Item.Height);
+        TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, textBounds, color,
+            TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis
+            | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
         string? glyph = e.Item is ToolStripMenuItem { Checked: true } ? FluentIcons.CheckMark : e.Item.Tag as string;
         if (glyph is not null)
         {
-            int iconSize = e.Item.Height;
-            var iconBounds = new Rectangle(8, 0, iconSize, e.Item.Height);
+            int iconLeft = Scale(e.Graphics, IconLeft);
+            int iconWidth = Scale(e.Graphics, IconWidth);
+            var iconBounds = new Rectangle(iconLeft, 0, iconWidth, e.Item.Height);
             TextRenderer.DrawText(e.Graphics, glyph, _iconFont, iconBounds, color, IconFlags);
         }
     }
@@ -107,4 +122,6 @@ internal sealed class FluentMenuRenderer : ToolStripRenderer
         path.CloseFigure();
         return path;
     }
+
+    private static int Scale(Graphics graphics, int value) => (int)Math.Round(value * graphics.DpiX / 96f);
 }

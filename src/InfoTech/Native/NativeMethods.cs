@@ -15,6 +15,7 @@ internal static class NativeMethods
     internal const int WS_EX_NOACTIVATE = 0x08000000;
 
     // Mensagens usadas para arrastar a janela sem barra de título
+    internal const int WM_CLOSE = 0x0010;
     internal const int WM_NCLBUTTONDOWN = 0x00A1;
     internal const int HTCAPTION = 2;
 
@@ -31,7 +32,13 @@ internal static class NativeMethods
     internal const uint WINEVENT_SKIPOWNPROCESS = 0x0002;
 
     internal const int SW_RESTORE = 9;
+    internal const int SB_HORZ = 0;
     internal const int WM_SETTINGCHANGE = 0x001A;
+    internal const int WM_LBUTTONDOWN = 0x0201;
+    internal const int WM_RBUTTONDOWN = 0x0204;
+    internal const int WM_MBUTTONDOWN = 0x0207;
+    internal const int WM_XBUTTONDOWN = 0x020B;
+    internal const int WH_MOUSE_LL = 14;
     internal const uint MSGFLT_ALLOW = 1;
     internal const int DWMWCP_ROUNDSMALL = 3;
     internal const int DWMWA_BORDER_COLOR = 34;
@@ -39,6 +46,8 @@ internal static class NativeMethods
 
     internal delegate void WinEventProc(
         nint hWinEventHook, uint eventType, nint hwnd, int idObject, int idChild, uint eventThread, uint eventTime);
+
+    internal delegate nint LowLevelMouseProc(int code, nint wParam, nint lParam);
 
     // DWM: cantos arredondados do Windows 11
     internal const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
@@ -78,6 +87,17 @@ internal static class NativeMethods
         public ulong ullTotalVirtual;
         public ulong ullAvailVirtual;
         public ulong ullAvailExtendedVirtual;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MSLLHOOKSTRUCT
+    {
+        public int X;
+        public int Y;
+        public uint MouseData;
+        public uint Flags;
+        public uint Time;
+        public nuint ExtraInfo;
     }
 
     /// <summary>Tempos acumulados do sistema (FILETIME, em unidades de 100 ns). O tempo de kernel inclui o ocioso.</summary>
@@ -122,6 +142,16 @@ internal static class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool UnhookWinEvent(nint hWinEventHook);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "SetWindowsHookExW")]
+    internal static extern nint SetWindowsHookEx(int idHook, LowLevelMouseProc callback, nint module, uint threadId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool UnhookWindowsHookEx(nint hook);
+
+    [DllImport("user32.dll")]
+    internal static extern nint CallNextHookEx(nint hook, int code, nint wParam, nint lParam);
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "FindWindowW")]
     internal static extern nint FindWindow(string? className, string? windowName);
 
@@ -132,6 +162,10 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool SetForegroundWindow(nint hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool ShowScrollBar(nint hWnd, int bar, [MarshalAs(UnmanagedType.Bool)] bool show);
 
     /// <summary>Mensagem própria do app, com número único no sistema (usada para "mostrar o widget").</summary>
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "RegisterWindowMessageW")]

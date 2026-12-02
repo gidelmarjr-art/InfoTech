@@ -25,6 +25,7 @@ internal sealed class AppearancePage : SettingsPage
     private static readonly double[] FontScales = [0.8, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75, 2.0];
 
     private readonly List<ColorSwatch> _swatches = new();
+    private readonly SettingsCard _accentCard;
 
     public AppearancePage(SettingsSession session)
         : base("Aparência", session)
@@ -40,7 +41,11 @@ internal sealed class AppearancePage : SettingsPage
             CreateCombo(["Escuro", "Claro", "Conforme o sistema"], s.Theme switch { "light" => 1, "system" => 2, _ => 0 },
                 i => s.Theme = i switch { 1 => "light", 2 => "system", _ => "dark" }));
 
-        AddCard(FluentIcons.Color, "Cor de destaque", "Cor dos rótulos", CreateAccentPicker());
+        _accentCard = AddCard(
+            FluentIcons.Color,
+            "Cor de destaque",
+            AccentDescription(s.AccentColor),
+            CreateAccentPicker());
 
         AddCard(FluentIcons.Opacity, "Opacidade", "Transparência do fundo do widget", CreateOpacitySlider());
 
@@ -83,7 +88,17 @@ internal sealed class AppearancePage : SettingsPage
 
     private Control CreateAccentPicker()
     {
-        var controls = new List<Control>();
+        var swatchRow = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            FlowDirection = FlowDirection.LeftToRight,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+            BackColor = SettingsTheme.Card,
+        };
+
         foreach ((string hex, string name) in Accents)
         {
             Color color = WidgetRenderer.ParseColor(hex, Color.White);
@@ -93,20 +108,32 @@ internal sealed class AppearancePage : SettingsPage
             };
             swatch.Click += (_, _) => SelectAccent(hex);
             _swatches.Add(swatch);
-            controls.Add(swatch);
+            swatchRow.Controls.Add(swatch);
         }
 
         var custom = new Button
         {
-            Text = "Personalizar…",
+            Text = "Personalizar cor…",
             AutoSize = true,
             FlatStyle = FlatStyle.System,
-            Margin = new Padding(8, 2, 0, 0),
+            Cursor = Cursors.Hand,
+            Margin = new Padding(0, 2, 0, 0),
         };
         custom.Click += (_, _) => PickCustomColor();
-        controls.Add(custom);
 
-        return CreateRow(controls.ToArray());
+        var picker = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            FlowDirection = FlowDirection.TopDown,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+            BackColor = SettingsTheme.Card,
+        };
+        picker.Controls.Add(swatchRow);
+        picker.Controls.Add(custom);
+        return picker;
     }
 
     private void SelectAccent(string hex)
@@ -117,7 +144,23 @@ internal sealed class AppearancePage : SettingsPage
             _swatches[i].Selected = string.Equals(Accents[i].Hex, hex, StringComparison.OrdinalIgnoreCase);
         }
 
+        _accentCard.Description = AccentDescription(hex);
         Session.Commit();
+    }
+
+    private static string AccentDescription(string hex) => $"Cor dos rótulos · {AccentName(hex)} selecionado";
+
+    private static string AccentName(string hex)
+    {
+        foreach ((string knownHex, string name) in Accents)
+        {
+            if (string.Equals(knownHex, hex, StringComparison.OrdinalIgnoreCase))
+            {
+                return name;
+            }
+        }
+
+        return "Personalizada";
     }
 
     private void PickCustomColor()

@@ -56,6 +56,7 @@ internal sealed class AboutPage : SettingsPage
             AutoSize = true,
             FlatStyle = FlatStyle.System,
             Font = SettingsTheme.Body,
+            Cursor = Cursors.Hand,
         };
         button.Click += (_, _) => onClick();
         return button;

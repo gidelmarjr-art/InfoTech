@@ -18,7 +18,8 @@ internal sealed class ToggleSwitch : Control
             | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor | ControlStyles.Selectable,
             true);
         _checked = initial;
-        Size = new Size(150, 28);
+        AutoSize = true;
+        Size = GetPreferredSize(Size.Empty);
         BackColor = Color.Transparent;
         Cursor = Cursors.Hand;
         TabStop = true;
@@ -76,7 +77,7 @@ internal sealed class ToggleSwitch : Control
             Font,
             textBounds,
             Enabled ? SettingsTheme.Text : SettingsTheme.SubText,
-            TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
 
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using GraphicsPath path = Ui.FluentMenuRenderer.RoundedRect(track, trackHeight / 2);
@@ -119,5 +120,16 @@ internal sealed class ToggleSwitch : Control
     {
         base.OnLostFocus(e);
         Invalidate();
+    }
+
+    public override Size GetPreferredSize(Size proposedSize)
+    {
+        Size text = TextRenderer.MeasureText("Desativado", Font, Size.Empty,
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+        int gap = LogicalToDeviceUnits(10);
+        int trackWidth = LogicalToDeviceUnits(40);
+        int width = text.Width + gap + trackWidth + LogicalToDeviceUnits(2);
+        int height = Math.Max(LogicalToDeviceUnits(28), text.Height + LogicalToDeviceUnits(8));
+        return new Size(width, height);
     }
 }
