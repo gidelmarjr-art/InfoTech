@@ -4,8 +4,8 @@ Memória compartilhada entre Claude, Codex e o usuário. **Todo agente deve ler 
 
 ## Estado atual
 
-- Fase atual: **Fase 6 — Empacotamento** (em andamento na branch `claude/infotech`). Fases 1 a 4 concluídas (runtime definido: .NET 10; temperatura da CPU funcionando com PawnIO + administrador). Fase 5: falta só o teste em duas escalas de tela.
-- Última fase concluída: nenhuma
+- Fase atual: **Fase 6 — Empacotamento**. Fases 1 a 5 concluídas (runtime definido: .NET 10; temperatura da CPU funcionando com PawnIO + administrador).
+- Última fase concluída: **Fase 5 — Polimento visual**
 - Branch principal: `main`
 
 ## Em andamento
@@ -14,16 +14,15 @@ Liste aqui o que cada agente está fazendo agora, para evitar que dois mexam nos
 
 | Agente | Branch | Tarefa | Arquivos que está editando |
 |---|---|---|---|
-| Claude | `claude/fase-2-3` | Fases 2, 3 e 4 (GPU, temperaturas, bandeja, janela de configurações) | quase todo `src/MonitorDesempenho/` |
+| — | — | Nenhuma tarefa em andamento registrada | — |
 
 ## Próximos passos
 
 1. Usuário testa "Iniciar como administrador" (confirmar o UAC uma vez e reiniciar o PC para ver o widget abrir já com a temperatura da CPU).
 2. Publicar a Release v1.0.0 no GitHub com o `InfoTech-1.0.0-Setup.exe` e o `InfoTech-1.0.0-win-x64.zip` (link já usado no README).
 3. Testar o `.exe` num PC sem .NET (critério de aceite da Fase 6).
-4. Fase 5: testar em duas escalas de tela (ex.: 100% e 125%).
-5. Testes longos: 24 h sem crescimento de memória (RNF-05); efeito da leitura da NVIDIA na bateria.
-6. Testar o instalador: instalação com e sem PawnIO, atualização por cima e desinstalação.
+4. Testes longos: 24 h sem crescimento de memória (RNF-05); efeito da leitura da NVIDIA na bateria.
+5. Testar o instalador: instalação com e sem PawnIO, atualização por cima e desinstalação.
 
 ## Medições de memória
 
@@ -77,6 +76,8 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 ## Registro de trabalho
 
 Formato: `data — agente — o que mudou — o que falta`. Entradas mais recentes no topo.
+
+- 01/12/2026 — Codex — Fase 5 concluída: validação manual confirmada pelo usuário em duas escalas de tela, sem falhas de nitidez, dimensionamento ou comportamento visual. Critério de aceite atendido. Falta: as validações pendentes da Fase 6 e os testes prolongados de estabilidade.
 
 - 01/12/2026 — Codex — Adicionada a primeira etapa de atualizações: item “Verificar atualizações…” na bandeja e cartão equivalente em Configurações → Sobre. `Updates/UpdateService` consulta a última Release pública do GitHub só após clique explícito, compara a tag à versão atual e informa se há atualização; não baixa nem instala arquivos e não faz polling. D-14, RF-18 e RNF-06 foram atualizados para registrar a exceção de rede manual; README ajustado. Build Release: 0 avisos, 0 erros com saída alternativa (o executável padrão está bloqueado por um processo desta sessão). Falta testar visualmente os dois pontos de entrada, o resultado com uma Release publicada e o tratamento sem conexão; medir a memória privada do widget após o teste.
 
