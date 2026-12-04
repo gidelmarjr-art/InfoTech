@@ -14,7 +14,7 @@ namespace InfoTech.SettingsWindow;
 internal sealed class SettingsCard : Panel
 {
     private readonly string _glyph;
-    private readonly string _title;
+    private string _title;
     private readonly Control? _action;
     private readonly bool _clickable;
     private string? _description;
@@ -66,6 +66,19 @@ internal sealed class SettingsCard : Panel
         }
     }
 
+    /// <summary>Título principal; pode mudar depois (ex.: resultado de uma consulta).</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public string Title
+    {
+        get => _title;
+        set
+        {
+            _title = value;
+            PerformLayout();
+            Invalidate();
+        }
+    }
+
     /// <summary>Destaca a descrição como aviso (cor âmbar).</summary>
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool DescriptionIsWarning
@@ -74,6 +87,18 @@ internal sealed class SettingsCard : Panel
         set
         {
             _descriptionColor = value ? SettingsTheme.Warning : SettingsTheme.SubText;
+            Invalidate();
+        }
+    }
+
+    /// <summary>Destaca a descrição com a cor de destaque do tema.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool DescriptionIsAccent
+    {
+        get => _descriptionColor == SettingsTheme.Accent;
+        set
+        {
+            _descriptionColor = value ? SettingsTheme.Accent : SettingsTheme.SubText;
             Invalidate();
         }
     }
