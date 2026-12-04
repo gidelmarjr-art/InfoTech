@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -36,15 +37,14 @@ internal static class UpdateService
             }
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            using JsonDocument release = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (!release.RootElement.TryGetProperty("tag_name", out JsonElement tagElement)
-                || !TryParseVersion(tagElement.GetString(), out Version latest))
+            using JsonDocument document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (!TryReadRelease(document.RootElement, out UpdateRelease? release))
             {
                 return new UpdateCheckResult(UpdateCheckStatus.Failed, null);
             }
 
             Version current = GetCurrentVersion();
-            return new UpdateCheckResult(latest > current ? UpdateCheckStatus.Available : UpdateCheckStatus.UpToDate, latest);
+            return new UpdateCheckResult(release!.Version > current ? UpdateCheckStatus.Available : UpdateCheckStatus.UpToDate, release);
         }
         catch (HttpRequestException)
         {
@@ -66,13 +66,49 @@ internal static class UpdateService
         return new Version(version.Major, version.Minor, Math.Max(0, version.Build));
     }
 
+    private static bool TryReadRelease(JsonElement root, out UpdateRelease? release)
+    {
+        release = null;
+        if (!root.TryGetProperty("tag_name", out JsonElement tagElement)
+            || !TryParseVersion(tagElement.GetString(), out Version version))
+        {
+            return false;
+        }
+
+        string notes = root.TryGetProperty("body", out JsonElement notesElement) ? notesElement.GetString() ?? string.Empty : string.Empty;
+        string releaseUrl = root.TryGetProperty("html_url", out JsonElement urlElement) ? urlElement.GetString() ?? string.Empty : string.Empty;
+        var assets = new List<UpdateAsset>();
+        if (root.TryGetProperty("assets", out JsonElement assetsElement) && assetsElement.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement asset in assetsElement.EnumerateArray())
+            {
+                string? name = asset.TryGetProperty("name", out JsonElement nameElement) ? nameElement.GetString() : null;
+                string? downloadUrl = asset.TryGetProperty("browser_download_url", out JsonElement downloadElement)
+                    ? downloadElement.GetString()
+                    : null;
+                long size = asset.TryGetProperty("size", out JsonElement sizeElement) && sizeElement.TryGetInt64(out long value) ? value : 0;
+                if (!string.IsNullOrWhiteSpace(name) && Uri.TryCreate(downloadUrl, UriKind.Absolute, out Uri? uri) && IsGitHubDownload(uri))
+                {
+                    assets.Add(new UpdateAsset(name, uri, size));
+                }
+            }
+        }
+
+        release = new UpdateRelease(version, notes, releaseUrl, assets);
+        return true;
+    }
+
     private static HttpClient CreateClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("InfoTech/1.0");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return client;
     }
+
+    private static bool IsGitHubDownload(Uri uri) => uri.Scheme == Uri.UriSchemeHttps
+        && (string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase)
+            || uri.Host.EndsWith(".github.com", StringComparison.OrdinalIgnoreCase));
 
     private static bool TryParseVersion(string? tag, out Version version)
     {
@@ -93,15 +129,71 @@ internal enum UpdateCheckStatus
     Failed,
 }
 
+internal sealed class UpdateRelease
+{
+    public UpdateRelease(Version version, string notes, string releaseUrl, IReadOnlyList<UpdateAsset> assets)
+    {
+        Version = version;
+        Notes = notes;
+        ReleaseUrl = releaseUrl;
+        Assets = assets;
+    }
+
+    public Version Version { get; }
+
+    public string Notes { get; }
+
+    public string ReleaseUrl { get; }
+
+    public IReadOnlyList<UpdateAsset> Assets { get; }
+
+    public UpdateAsset? Installer => FindAsset("-Setup.exe");
+
+    public UpdateAsset? InstallerChecksum => Installer is UpdateAsset installer
+        ? FindAsset(installer.Name + ".sha256")
+        : null;
+
+    private UpdateAsset? FindAsset(string suffix)
+    {
+        foreach (UpdateAsset asset in Assets)
+        {
+            if (asset.Name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            {
+                return asset;
+            }
+        }
+
+        return null;
+    }
+}
+
+internal sealed class UpdateAsset
+{
+    public UpdateAsset(string name, Uri downloadUrl, long size)
+    {
+        Name = name;
+        DownloadUrl = downloadUrl;
+        Size = size;
+    }
+
+    public string Name { get; }
+
+    public Uri DownloadUrl { get; }
+
+    public long Size { get; }
+}
+
 internal readonly struct UpdateCheckResult
 {
-    public UpdateCheckResult(UpdateCheckStatus status, Version? latestVersion)
+    public UpdateCheckResult(UpdateCheckStatus status, UpdateRelease? release)
     {
         Status = status;
-        LatestVersion = latestVersion;
+        Release = release;
     }
 
     public UpdateCheckStatus Status { get; }
 
-    public Version? LatestVersion { get; }
+    public UpdateRelease? Release { get; }
+
+    public Version? LatestVersion => Release?.Version;
 }

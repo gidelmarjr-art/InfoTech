@@ -88,6 +88,10 @@ Gerar o `.exe` único, o zip e o instalador (saem em `publish/`; o instalador pr
 powershell -ExecutionPolicy Bypass -File tools/publicar.ps1
 ```
 
+Para habilitar o download guiado pelo app em uma Release, publique também o arquivo
+`InfoTech-<versão>-Setup.exe.sha256` gerado ao lado do instalador. O InfoTech só abre o instalador
+baixado quando o SHA-256 confere.
+
 ## Estrutura
 
 ```

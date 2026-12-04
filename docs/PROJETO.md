@@ -82,7 +82,7 @@ Os valores abaixo são **metas de projeto**, a serem medidas (seção 14), não 
 | D-11 | Ajustes de runtime no `.csproj`: GC não concorrente e `InvariantGlobalization=true` | Evita uma thread extra de coleta e o carregamento de dados de cultura (números formatados manualmente) | Configurações padrão |
 | D-12 | `EmptyWorkingSet` fica como **último recurso**, só depois de medir sem ele | O efeito é em parte cosmético: o Windows manda páginas ao disco e elas voltam sob demanda | Usar desde o início |
 | D-13 | **Instalador (Inno Setup) oferece instalar o PawnIO**: caixinha marcada "Instalar o driver PawnIO"; se marcada, o instalador baixa o `PawnIO_setup.exe` do link oficial do autor e o executa (decidido pelo usuário em 29/11/2026) | O instalador assinado do PawnIO não tem licença de redistribuição ("All rights reserved"), então não é embutido; baixar na hora usa o arquivo oficial. A internet é usada só durante a instalação; o app continua sem rede (RNF-06) | Embutir o instalador do PawnIO; só abrir o site |
-| D-14 | **Atualizações por consulta manual ao GitHub Releases**: a bandeja e a seção Sobre consultam a última Release somente após clique explícito do usuário; esta primeira etapa apenas informa o resultado, sem baixar nem instalar arquivos | Melhora a descoberta de versões sem polling, telemetria ou custo residente. Download e execução do instalador serão tratados em uma etapa posterior, com validação de integridade | Consultar periodicamente em segundo plano; autoatualizador próprio nesta etapa |
+| D-14 | **Atualizações por consulta manual ao GitHub Releases**: a bandeja e a seção Sobre consultam a última Release somente após clique explícito do usuário. Quando a Release disponibiliza `Setup.exe` e seu SHA-256, o usuário pode confirmar o download, que é validado antes de abrir o instalador | Mantém a atualização sob controle do usuário, sem polling, telemetria ou custo residente; o Inno Setup já trata a substituição da versão instalada | Consultar periodicamente em segundo plano; instalar sem confirmação; autoatualizador residente |
 
 > Pontos que **precisam ser validados na prática** antes de dar como certos: (a) se `GetSystemTimes` fica próximo o suficiente do número do Gerenciador de Tarefas, que usa outro cálculo; (b) quais sensores de GPU a LHM entrega no notebook do usuário (principalmente GPU integrada); (c) se o uso de GPU pelos contadores "GPU Engine" do Windows é leve o bastante para dispensar a LHM quando só o GPU % estiver ligado (decisão D-03 depende disso); (d) ~~o resultado do teste de runtime da D-09~~ (feito em 28/11/2026: .NET 10).
 
@@ -261,7 +261,12 @@ Cada fase só termina quando todos os critérios de aceite forem atendidos.
 - Publish em arquivo único, ícone, iniciar com o Windows (inclusive com administrador via tarefa agendada), README.
 - Aceite: `.exe` roda em um Windows 11 limpo, sem instalar .NET.
 
-**Fase 7 — Ideias futuras (fora do escopo atual)**
+**Fase 7 — Atualização guiada**
+- Consulta manual à Release, exibição das novidades e download opcional do instalador.
+- Publicar o checksum SHA-256 do `Setup.exe`; validar o arquivo antes de o abrir.
+- Aceite: nenhuma consulta ou download em repouso; usuário pode cancelar o download; instalador só abre após validação bem-sucedida.
+
+**Ideias futuras (fora do escopo atual)**
 - Mini gráfico (sparkline), disco e rede, alertas de temperatura, perfis por monitor.
 
 ## 13. Riscos e mitigação

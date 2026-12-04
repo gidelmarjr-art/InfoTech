@@ -3,6 +3,7 @@
 #   InfoTech-<versão>-win-x64.zip      o mesmo .exe compactado, para compartilhar
 #   InfoTech-<versão>-Setup.exe        instalador (se o Inno Setup 6 estiver instalado): atalhos, desinstalação
 #                                      e opção de baixar/instalar o driver PawnIO (temperatura da CPU)
+#   InfoTech-<versão>-Setup.exe.sha256 checksum para a atualização guiada conferir o instalador
 # Uso (na raiz do repositório):  powershell -ExecutionPolicy Bypass -File tools/publicar.ps1
 #
 # Sem compressão do .exe de propósito: com EnableCompressionInSingleFile ele cai de ~107 para ~49 MB,
@@ -42,7 +43,11 @@ if ($iscc) {
     & $iscc /Q "/DAppVersion=$versao" "/DAppExe=$exe" (Join-Path $raiz 'installer\InfoTech.iss')
     if ($LASTEXITCODE -ne 0) { throw 'Inno Setup falhou ao gerar o instalador.' }
     $setup = Join-Path $publish "InfoTech-$versao-Setup.exe"
+    $checksum = "$setup.sha256"
+    $hash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+    Set-Content -LiteralPath $checksum -Value "$hash  $(Split-Path $setup -Leaf)" -NoNewline -Encoding ascii
     "Instalador:   {0:N1} MB -> {1}" -f ((Get-Item $setup).Length / 1MB), $setup
+    "SHA-256:      $checksum"
 } else {
     'Instalador não gerado: Inno Setup 6 não encontrado (winget install JRSoftware.InnoSetup).'
 }
