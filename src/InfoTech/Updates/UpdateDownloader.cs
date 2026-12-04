@@ -22,6 +22,22 @@ internal static class UpdateDownloader
         UpdateRelease release,
         IProgress<UpdateDownloadProgress>? progress,
         CancellationToken cancellationToken)
+        => await DownloadAndStartAsync(
+            release,
+            progress,
+            cancellationToken,
+            Client,
+            static version => Path.Combine(Path.GetTempPath(), "InfoTech", "Updates", version.ToString()),
+            StartInstaller).ConfigureAwait(false);
+
+    /// <summary>Ponto interno para auditar download, hash e cancelamento sem abrir processos reais.</summary>
+    internal static async Task DownloadAndStartAsync(
+        UpdateRelease release,
+        IProgress<UpdateDownloadProgress>? progress,
+        CancellationToken cancellationToken,
+        HttpClient client,
+        Func<Version, string> destinationDirectory,
+        Action<string> startInstaller)
     {
         UpdateAsset? installer = release.Installer;
         UpdateAsset? checksum = release.InstallerChecksum;
@@ -37,21 +53,21 @@ internal static class UpdateDownloader
         }
 
         progress?.Report(new UpdateDownloadProgress(0, installer.Size, "Baixando verificação de integridade…"));
-        string expectedHash = await DownloadChecksumAsync(checksum, cancellationToken).ConfigureAwait(false);
-        string directory = Path.Combine(Path.GetTempPath(), "InfoTech", "Updates", release.Version.ToString());
+        string expectedHash = await DownloadChecksumAsync(client, checksum, cancellationToken).ConfigureAwait(false);
+        string directory = destinationDirectory(release.Version);
         Directory.CreateDirectory(directory);
         string destination = Path.Combine(directory, fileName);
 
         try
         {
-            string actualHash = await DownloadInstallerAsync(installer, destination, progress, cancellationToken).ConfigureAwait(false);
+            string actualHash = await DownloadInstallerAsync(client, installer, destination, progress, cancellationToken).ConfigureAwait(false);
             if (!string.Equals(expectedHash, actualHash, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidDataException("A verificação de integridade falhou. O instalador não será aberto.");
             }
 
             progress?.Report(new UpdateDownloadProgress(installer.Size, installer.Size, "Abrindo o instalador…"));
-            Process.Start(new ProcessStartInfo(destination) { UseShellExecute = true });
+            startInstaller(destination);
         }
         catch
         {
@@ -60,9 +76,9 @@ internal static class UpdateDownloader
         }
     }
 
-    private static async Task<string> DownloadChecksumAsync(UpdateAsset checksum, CancellationToken cancellationToken)
+    private static async Task<string> DownloadChecksumAsync(HttpClient client, UpdateAsset checksum, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await Client.GetAsync(checksum.DownloadUrl, cancellationToken).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.GetAsync(checksum.DownloadUrl, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         string text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         string[] parts = text.Trim().Split([' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
@@ -81,12 +97,13 @@ internal static class UpdateDownloader
     }
 
     private static async Task<string> DownloadInstallerAsync(
+        HttpClient client,
         UpdateAsset installer,
         string destination,
         IProgress<UpdateDownloadProgress>? progress,
         CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await Client.GetAsync(
+        using HttpResponseMessage response = await client.GetAsync(
             installer.DownloadUrl,
             HttpCompletionOption.ResponseHeadersRead,
             cancellationToken).ConfigureAwait(false);
@@ -160,6 +177,11 @@ internal static class UpdateDownloader
         {
             // Mesmo motivo: não há dado de usuário nesse caminho temporário.
         }
+    }
+
+    private static void StartInstaller(string path)
+    {
+        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
     }
 }
 

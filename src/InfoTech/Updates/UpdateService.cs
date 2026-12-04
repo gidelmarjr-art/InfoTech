@@ -17,11 +17,18 @@ internal static class UpdateService
     private static readonly HttpClient Client = CreateClient();
 
     public static async Task<UpdateCheckResult> CheckAsync(CancellationToken cancellationToken)
+        => await CheckAsync(Client, new Uri(LatestReleaseUrl), cancellationToken).ConfigureAwait(false);
+
+    /// <summary>Ponto interno para a suíte de auditoria simular a resposta da API sem acessar a rede.</summary>
+    internal static async Task<UpdateCheckResult> CheckAsync(
+        HttpClient client,
+        Uri latestReleaseUrl,
+        CancellationToken cancellationToken)
     {
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, LatestReleaseUrl);
-            using HttpResponseMessage response = await Client.SendAsync(
+            using var request = new HttpRequestMessage(HttpMethod.Get, latestReleaseUrl);
+            using HttpResponseMessage response = await client.SendAsync(
                 request,
                 HttpCompletionOption.ResponseHeadersRead,
                 cancellationToken).ConfigureAwait(false);

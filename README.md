@@ -92,6 +92,17 @@ Para habilitar o download guiado pelo app em uma Release, publique também o arq
 `InfoTech-<versão>-Setup.exe.sha256` gerado ao lado do instalador. O InfoTech só abre o instalador
 baixado quando o SHA-256 confere.
 
+## Testes automatizados
+
+Os testes de auditoria do fluxo de atualização não acessam a rede nem abrem instaladores reais:
+
+```powershell
+dotnet test -c Release
+```
+
+Eles simulam respostas do GitHub, conferem a origem dos assets, a validação SHA-256, cancelamento e
+limpeza de arquivos temporários em caso de falha.
+
 ## Estrutura
 
 ```
