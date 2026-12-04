@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace InfoTech.Updates;
 
-/// <summary>Apresenta o resultado da verificação manual de atualização em uma caixa nativa do Windows.</summary>
+/// <summary>Apresenta o resultado da verificação de atualização com uma janela que acompanha o tema do app.</summary>
 internal static class UpdateDialog
 {
     public static async Task ShowAsync(IWin32Window? owner)
@@ -17,7 +17,7 @@ internal static class UpdateDialog
 
         if (result.Status == UpdateCheckStatus.Available && result.Release is UpdateRelease release)
         {
-            ShowAvailableUpdate(owner, release);
+            ShowAvailable(owner, release);
             return;
         }
 
@@ -31,10 +31,10 @@ internal static class UpdateDialog
                 ("Não foi possível verificar atualizações. Confira sua conexão e tente novamente.", MessageBoxIcon.Warning),
         };
 
-        MessageBox.Show(owner, text, "Atualizações do InfoTech", MessageBoxButtons.OK, icon);
+        UpdatePromptDialog.ShowInfo(owner, text, icon == MessageBoxIcon.Warning);
     }
 
-    private static void ShowAvailableUpdate(IWin32Window? owner, UpdateRelease release)
+    public static void ShowAvailable(IWin32Window? owner, UpdateRelease release)
     {
         bool canDownload = release.Installer is not null && release.InstallerChecksum is not null;
         string details = string.IsNullOrWhiteSpace(release.Notes) ? string.Empty : $"\n\nNovidades:\n{TrimNotes(release.Notes)}";
@@ -42,8 +42,7 @@ internal static class UpdateDialog
             ? $"A versão {FormatVersion(release.Version)} está disponível.{details}\n\nDeseja baixar o instalador agora? O arquivo será conferido antes de ser aberto."
             : $"A versão {FormatVersion(release.Version)} está disponível.{details}\n\nEsta Release ainda não inclui o instalador com verificação de integridade. Deseja abrir a página oficial da Release?";
 
-        DialogResult choice = MessageBox.Show(owner, text, "Atualizações do InfoTech", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
-        if (choice != DialogResult.Yes)
+        if (!UpdatePromptDialog.Confirm(owner, text, canDownload ? "Baixar agora" : "Abrir Release"))
         {
             return;
         }

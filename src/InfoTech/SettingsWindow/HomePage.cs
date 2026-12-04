@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using InfoTech.Sensors;
 using InfoTech.Settings;
 using InfoTech.Ui;
+using InfoTech.Updates;
 
 namespace InfoTech.SettingsWindow;
 
@@ -11,11 +13,22 @@ internal sealed class HomePage : SettingsPage
 {
     private readonly SettingsCard _metricsCard;
     private readonly SettingsCard _appearanceCard;
+    private readonly SettingsCard _updateCard;
+    private readonly CancellationTokenSource _updateCancellation = new();
+    private UpdateRelease? _availableUpdate;
 
     public HomePage(SettingsSession session, Action<int> navigate)
         : base("Início", session)
     {
         Controls.Add(new WidgetPreview(session));
+
+        AddSection("Atualizações");
+        _updateCard = AddCard(
+            FluentIcons.Update,
+            "Procurando atualizações…",
+            "A consulta acontece uma vez enquanto esta janela está aberta.",
+            onClick: OpenOrRetryUpdate);
+        _updateCard.DescriptionIsAccent = true;
 
         AddSection("Personalizar");
         _metricsCard = AddCard(FluentIcons.Chart, "Métricas", string.Empty, onClick: () => navigate(SettingsForm.MetricsSection));
@@ -38,15 +51,67 @@ internal sealed class HomePage : SettingsPage
         UpdateSummaries();
     }
 
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        BeginInvoke(CheckForUpdatesAsync);
+    }
+
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
             Session.Changed -= UpdateSummaries;
+            _updateCancellation.Cancel();
+            _updateCancellation.Dispose();
         }
 
         base.Dispose(disposing);
     }
+
+    private async void CheckForUpdatesAsync()
+    {
+        _availableUpdate = null;
+        _updateCard.Title = "Procurando atualizações…";
+        _updateCard.Description = "A consulta acontece uma vez enquanto esta janela está aberta.";
+        _updateCard.DescriptionIsAccent = true;
+
+        UpdateCheckResult result = await UpdateService.CheckAsync(_updateCancellation.Token);
+        if (IsDisposed || _updateCancellation.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (result.Status == UpdateCheckStatus.Available && result.Release is UpdateRelease release)
+        {
+            _availableUpdate = release;
+            _updateCard.Title = $"Atualização {FormatVersion(release.Version)} disponível";
+            _updateCard.Description = "Clique para ver novidades e escolher quando baixar.";
+            _updateCard.DescriptionIsAccent = true;
+            return;
+        }
+
+        _updateCard.DescriptionIsAccent = false;
+        (_updateCard.Title, _updateCard.Description) = result.Status switch
+        {
+            UpdateCheckStatus.UpToDate => ("InfoTech está atualizado", "Você já usa a versão mais recente."),
+            UpdateCheckStatus.NoRelease => ("Nenhuma atualização publicada", "Tente novamente quando houver uma nova Release."),
+            _ => ("Não foi possível verificar atualizações", "Clique para tentar novamente."),
+        };
+    }
+
+    private void OpenOrRetryUpdate()
+    {
+        if (_availableUpdate is UpdateRelease release)
+        {
+            UpdateDialog.ShowAvailable(this, release);
+            return;
+        }
+
+        CheckForUpdatesAsync();
+    }
+
+    private static string FormatVersion(Version version) => $"{version.Major}.{version.Minor}.{version.Build}";
 
     private void UpdateSummaries()
     {

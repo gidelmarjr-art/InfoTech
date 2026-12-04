@@ -3,6 +3,8 @@ using System.Drawing;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using InfoTech.Native;
+using InfoTech.SettingsWindow;
 
 namespace InfoTech.Updates;
 
@@ -26,12 +28,17 @@ internal sealed class UpdateDownloadDialog : Form
         MinimizeBox = false;
         ShowInTaskbar = false;
         ClientSize = new Size(420, 132);
+        Font = SettingsTheme.Body;
+        BackColor = SettingsTheme.Window;
+        ForeColor = SettingsTheme.Text;
 
         var title = new Label
         {
             AutoSize = true,
             Location = new Point(20, 18),
             Text = $"InfoTech {FormatVersion(release.Version)}",
+            Font = SettingsTheme.Section,
+            ForeColor = SettingsTheme.Text,
         };
         _status = new Label
         {
@@ -39,6 +46,8 @@ internal sealed class UpdateDownloadDialog : Form
             Location = new Point(20, 48),
             Size = new Size(380, 20),
             Text = "Preparando download…",
+            Font = SettingsTheme.Body,
+            ForeColor = SettingsTheme.SubText,
         };
         _progress = new ProgressBar
         {
@@ -52,7 +61,12 @@ internal sealed class UpdateDownloadDialog : Form
             Text = "Cancelar",
             Location = new Point(320, 102),
             Size = new Size(80, 26),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = SettingsTheme.Card,
+            ForeColor = SettingsTheme.Text,
+            Cursor = Cursors.Hand,
         };
+        _cancel.FlatAppearance.BorderColor = SettingsTheme.CardBorder;
         _cancel.Click += (_, _) => CancelOrClose();
 
         Controls.Add(title);
@@ -67,6 +81,13 @@ internal sealed class UpdateDownloadDialog : Form
     {
         using var dialog = new UpdateDownloadDialog(release);
         return dialog.ShowDialog(owner) == DialogResult.OK;
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        int dark = SettingsTheme.IsDark ? 1 : 0;
+        NativeMethods.DwmSetWindowAttribute(Handle, NativeMethods.DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
     }
 
     private async Task DownloadAsync()
@@ -86,11 +107,9 @@ internal sealed class UpdateDownloadDialog : Form
         catch (Exception)
         {
             FinishWithoutInstaller("Não foi possível baixar a atualização.");
-            MessageBox.Show(this,
+            UpdatePromptDialog.ShowInfo(this,
                 "O instalador não foi aberto. Confira a conexão e tente novamente.",
-                "Atualizações do InfoTech",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
+                warning: true);
         }
     }
 
