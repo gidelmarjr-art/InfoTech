@@ -47,6 +47,8 @@ O projeto é de **uso pessoal e de portfólio** do autor.
 | RF-16 | As mudanças feitas na janela aparecem no widget em tempo real (o painel grava o `settings.json` e o widget recarrega). |
 | RF-17 | O menu da bandeja tem o item "Configurar", que abre a janela de personalização em um processo separado. |
 | RF-18 | A bandeja e a seção **Sobre** permitem verificar manualmente se existe uma nova Release do InfoTech. |
+| RF-19 | Perfis de exibição **Padrão**, **Completo**, **Compacto** e um único **Personalizado** salvam métricas, layout, opacidade e posição; podem ser alternados em Início e pela bandeja. Alterar métricas ou aparência de um preset ativa Personalizado sem mudar o preset. |
+| RF-20 | Ao desligar todas as métricas, o widget é ocultado automaticamente e os leitores opcionais são liberados. Ativar qualquer métrica o exibe novamente; “Mostrar widget” restaura o último perfil que continha métricas. |
 
 ## 4. Requisitos não funcionais
 
@@ -83,6 +85,7 @@ Os valores abaixo são **metas de projeto**, a serem medidas (seção 14), não 
 | D-12 | `EmptyWorkingSet` fica como **último recurso**, só depois de medir sem ele | O efeito é em parte cosmético: o Windows manda páginas ao disco e elas voltam sob demanda | Usar desde o início |
 | D-13 | **Instalador (Inno Setup) oferece instalar o PawnIO**: caixinha marcada "Instalar o driver PawnIO"; se marcada, o instalador baixa o `PawnIO_setup.exe` do link oficial do autor e o executa (decidido pelo usuário em 29/11/2026) | O instalador assinado do PawnIO não tem licença de redistribuição ("All rights reserved"), então não é embutido; baixar na hora usa o arquivo oficial. A internet é usada só durante a instalação; o app continua sem rede (RNF-06) | Embutir o instalador do PawnIO; só abrir o site |
 | D-14 | **Atualizações por consulta iniciada pelo usuário ao GitHub Releases**: a bandeja e a seção Sobre consultam a última Release após clique; a janela de Configurações faz uma única consulta ao ser aberta pelo usuário e sinaliza o resultado em Início. Quando a Release disponibiliza `Setup.exe` e seu SHA-256, o usuário pode confirmar o download, que é validado antes de abrir o instalador | Mantém a atualização sob controle do usuário, sem polling, telemetria ou custo residente: o widget nunca consulta a rede e o processo temporário de Configurações encerra ao fechar | Consultar periodicamente em segundo plano; instalar sem confirmação; autoatualizador residente |
+| D-15 | **Perfis de exibição com Personalizado único**: Padrão, Completo e Compacto são presets imutáveis de apresentação (métricas, layout, opacidade e posição). Ao editar Métricas ou Aparência, o estado atual é salvo em Personalizado e esse passa a ser o perfil ativo. Padrão mostra consumos de CPU, GPU e RAM sem temperaturas; Completo inclui temperaturas; Compacto limita-se a CPU e RAM, sem sensores adicionais, com opacidade total. Sem métrica ativa, o widget se oculta e “Mostrar widget” restaura o último perfil visível | Troca rápida, mantém todos os controles disponíveis, evita estados ambíguos e não adiciona timers ou dependências; selecionar Completo é uma ação explícita e pode carregar a LHM sob demanda | Perfis livres com criação/exclusão nesta fase; incluir inicialização, alertas ou tema da janela no perfil |
 
 > Pontos que **precisam ser validados na prática** antes de dar como certos: (a) se `GetSystemTimes` fica próximo o suficiente do número do Gerenciador de Tarefas, que usa outro cálculo; (b) quais sensores de GPU a LHM entrega no notebook do usuário (principalmente GPU integrada); (c) se o uso de GPU pelos contadores "GPU Engine" do Windows é leve o bastante para dispensar a LHM quando só o GPU % estiver ligado (decisão D-03 depende disso); (d) ~~o resultado do teste de runtime da D-09~~ (feito em 28/11/2026: .NET 10).
 
@@ -146,7 +149,8 @@ Regra: se uma leitura falhar ou não existir, o campo mostra `—`. Nunca exibir
 ```
 
 - Fundo escuro semitransparente, cantos arredondados (Windows 11), fonte do sistema (Segoe UI), tamanho legível.
-- Modo compacto (só porcentagens) e modo completo (com temperaturas).
+- O perfil selecionado determina o conteúdo: Padrão mostra consumos, Completo acrescenta temperaturas e Compacto mostra CPU e RAM. Qualquer ajuste em Métricas ou Aparência ativa o perfil Personalizado, sem alterar os três presets.
+- Se nenhuma métrica estiver ativa, o widget se oculta e a página Métricas explica o estado, com a ação “Mostrar widget” para restaurar o último perfil visível.
 - Tamanho ajustado ao conteúdo; sem barra de título.
 - Layout horizontal ou vertical, escolhido na janela de personalização.
 
@@ -197,15 +201,17 @@ Regra: se uma leitura falhar ou não existir, o campo mostra `—`. Nunca exibir
   ],
   "temperatureUnit": "C",
   "alerts": { "tempWarnC": 80 },
-  "compact": false,
   "startWithWindows": false,
   "alwaysOnTop": true,
   "settingsWindowTheme": "system",
+  "lastVisibleDisplayProfile": "Padrão",
   "updateIntervalMs": 1000
 }
 ```
 
 `alwaysOnTop` (adicionado em 28/11/2026): mantém o widget acima de outros apps, inclusive da barra de tarefas. `settingsWindowTheme` (adicionado em 28/11/2026): tema da janela de configurações, `system` (padrão, segue o Windows), `light` ou `dark`. A **ordem** do array `metrics` é a ordem exibida no widget. O widget só carrega a LHM se algum item de temperatura (ou, se for o caso, de GPU) estiver com `enabled: true`.
+
+Os perfis usam `activeDisplayProfile` e `displayProfiles`: cada perfil guarda a sua própria lista de métricas, layout, opacidade e posição. `Padrão` mostra os consumos de CPU, GPU e RAM; `Completo` habilita a leitura completa, incluindo temperaturas; `Compacto` mantém apenas CPU e RAM para não iniciar sensores adicionais. Não há um interruptor de “modo compacto”. Ao mudar uma métrica, sua ordem, unidade da RAM ou qualquer opção de Aparência, o app cria/atualiza o único perfil `Personalizado`, sem modificar os presets.
 
 Se o arquivo não existir ou estiver corrompido, usar os valores padrão sem travar o app. Gravar sempre de forma segura (escrever em arquivo temporário e substituir), porque o widget pode estar lendo ao mesmo tempo que o painel grava.
 
@@ -254,7 +260,7 @@ Cada fase só termina quando todos os critérios de aceite forem atendidos.
 - Aceite: fechar e reabrir mantém posição e escolhas; modo travado deixa o mouse atravessar; mudar uma opção na janela atualiza o widget em tempo real; ao fechar a janela, o processo `--settings` desaparece do Gerenciador de Tarefas e a memória do widget não aumenta.
 
 **Fase 5 — Polimento visual**
-- Cantos arredondados do Windows 11, opacidade, DPI per-monitor, cores por limiar, modo compacto, layout vertical, tema e cor de destaque.
+- Cantos arredondados do Windows 11, opacidade, DPI per-monitor, cores por limiar, layout vertical, tema, cor de destaque e perfis de exibição.
 - Aceite: visual nítido em duas escalas de tela diferentes.
 
 **Fase 6 — Empacotamento**
@@ -265,6 +271,10 @@ Cada fase só termina quando todos os critérios de aceite forem atendidos.
 - Consulta pela bandeja/Sobre e uma única consulta ao abrir Configurações, com indicador em Início; exibição das novidades e download opcional do instalador.
 - Publicar o checksum SHA-256 do `Setup.exe`; validar o arquivo antes de o abrir.
 - Aceite: nenhuma consulta ou download em repouso; usuário pode cancelar o download; instalador só abre após validação bem-sucedida.
+
+**Fase 8 — Perfis de exibição**
+- Perfis Padrão, Completo e Compacto, com troca pela Início e pela bandeja; Padrão exibe apenas consumos, Completo dá leitura com temperaturas, e Compacto mostra só CPU e RAM. Alterações em Métricas ou Aparência ativam o único perfil Personalizado; cada perfil preserva métricas, layout, opacidade e posição.
+- Aceite: trocar de perfil aplica o visual e a posição imediatamente; uma edição visual é mantida no perfil ativo; configurações globais e carregamento sob demanda da LHM permanecem inalterados.
 
 **Ideias futuras (fora do escopo atual)**
 - Mini gráfico (sparkline), disco e rede, alertas de temperatura, perfis por monitor.

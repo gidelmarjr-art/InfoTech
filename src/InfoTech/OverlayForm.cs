@@ -44,6 +44,7 @@ internal sealed class OverlayForm : Form
     private nint _menuMouseHook;
     private long _deferReloadUntil;
     private bool _contextMenuOpen;
+    private bool _hiddenForNoMetrics;
 
     public OverlayForm(AppSettings settings, SensorService sensors)
     {
@@ -131,12 +132,59 @@ internal sealed class OverlayForm : Form
     /// <summary>Mostra o widget (se estiver oculto) e o coloca acima dos outros apps. Nunca esconde.</summary>
     public void ShowWidget()
     {
+        if (!_settings.HasEnabledMetrics() && !RestoreLastVisibleDisplayProfile())
+        {
+            return;
+        }
+
+        _hiddenForNoMetrics = false;
         if (!Visible)
         {
             Visible = true;
         }
 
         BringToTopMost();
+    }
+
+    /// <summary>Oculta o widget por decisão explícita do usuário, sem alterar o perfil ativo.</summary>
+    public void HideWidget()
+    {
+        _hiddenForNoMetrics = false;
+        Hide();
+    }
+
+    /// <summary>Aplica um perfil visual e preserva a posição atual do widget.</summary>
+    public bool SelectDisplayProfile(string name)
+    {
+        // A troca pelo menu é uma mudança de conteúdo, não de lugar. Captura o ponto atual antes
+        // de aplicar o perfil, para o widget nunca "saltar" para a posição salva em outro perfil.
+        Point currentLocation = Location;
+        if (!_settings.SelectDisplayProfile(name))
+        {
+            return false;
+        }
+
+        _settings.WindowX = currentLocation.X;
+        _settings.WindowY = currentLocation.Y;
+        ApplyRendererSettings();
+        ApplyWindowStyle();
+        ConfigureSensors();
+        ApplyLatestSnapshot();
+        SaveSettings();
+        if (_settings.HasEnabledMetrics())
+        {
+            _hiddenForNoMetrics = false;
+            if (!Visible)
+            {
+                Visible = true;
+            }
+        }
+        else
+        {
+            HideForNoMetrics();
+        }
+
+        return true;
     }
 
     /// <summary>Evita que o reforço de "sempre visível" cubra o menu de contexto do próprio app.</summary>
@@ -195,6 +243,11 @@ internal sealed class OverlayForm : Form
 
         ApplyWindowStyle();
         ApplyTopMost();
+
+        if (!_settings.HasEnabledMetrics())
+        {
+            BeginInvoke(HideForNoMetrics);
+        }
 
         // Aceita o pedido "mostrar o widget" mesmo vindo de um processo sem administrador.
         NativeMethods.ChangeWindowMessageFilterEx(Handle, Program.ShowWidgetMessage, NativeMethods.MSGFLT_ALLOW, 0);
@@ -318,17 +371,37 @@ internal sealed class OverlayForm : Form
             return;
         }
 
-        // A posição pertence ao widget: mantém a atual.
-        loaded.WindowX = Left;
-        loaded.WindowY = Top;
+        bool profileChanged = !string.Equals(loaded.ActiveDisplayProfile, _settings.ActiveDisplayProfile, StringComparison.Ordinal);
+        // A posição pertence ao widget, exceto quando a troca de perfil pediu explicitamente a
+        // posição armazenada no novo perfil.
+        if (!profileChanged)
+        {
+            loaded.WindowX = Left;
+            loaded.WindowY = Top;
+        }
         _settings = loaded;
 
+        if (!_settings.HasEnabledMetrics())
+        {
+            HideForNoMetrics();
+            return;
+        }
+
         ApplyRendererSettings();
+        if (profileChanged)
+        {
+            Location = ResolveStartLocation();
+        }
         ApplyWindowStyle();
         ApplyTopMost();
         ConfigureSensors();
         _sensors.SetInterval(loaded.UpdateIntervalMs);
         ApplyLatestSnapshot();
+        if (_hiddenForNoMetrics)
+        {
+            _hiddenForNoMetrics = false;
+            Visible = true;
+        }
     }
 
     /// <summary>Reconfigura o desenho (métricas, tema, fonte, layout) e ajusta o tamanho da janela.</summary>
@@ -437,8 +510,36 @@ internal sealed class OverlayForm : Form
 
     private void SaveSettings()
     {
+        _settings.CaptureActiveDisplayProfile();
         _deferReloadUntil = Environment.TickCount64 + OwnWriteGraceMs;
         SettingsStore.Save(_settings);
+    }
+
+    private void HideForNoMetrics()
+    {
+        _hiddenForNoMetrics = true;
+        // Nenhuma métrica está visível: libera leitores opcionais, inclusive a LHM, antes de ocultar.
+        _sensors.Configure(gpuUsage: false, cpuTemperature: false, gpuTemperature: false);
+        if (Visible)
+        {
+            Hide();
+        }
+    }
+
+    private bool RestoreLastVisibleDisplayProfile()
+    {
+        if (!_settings.RestoreLastVisibleDisplayProfile())
+        {
+            return false;
+        }
+
+        ApplyRendererSettings();
+        Location = ResolveStartLocation();
+        ApplyWindowStyle();
+        ConfigureSensors();
+        _sensors.SetInterval(_settings.UpdateIntervalMs);
+        SaveSettings();
+        return true;
     }
 
     /// <summary>Executa a recarga que foi adiada após uma gravação do próprio widget.</summary>
@@ -573,10 +674,36 @@ internal sealed class OverlayForm : Form
 
     private void CloseContextMenuIfClickedOutside(Point point)
     {
-        if (_contextMenuOpen && (ContextMenuStrip is null || !ContextMenuStrip.Bounds.Contains(point)))
+        if (_contextMenuOpen && !IsPointInsideContextMenu(point))
         {
             ContextMenuStrip?.Close();
         }
+    }
+
+    /// <summary>
+    /// Menus filhos (como "Perfil") ficam ao lado do menu principal e, portanto, fora de seus limites.
+    /// Um clique neles ainda pertence ao InfoTech e não pode ser tratado como clique externo pelo gancho global.
+    /// </summary>
+    private bool IsPointInsideContextMenu(Point point) =>
+        ContextMenuStrip is not null && IsPointInsideDropDown(ContextMenuStrip, point);
+
+    private static bool IsPointInsideDropDown(ToolStripDropDown dropDown, Point point)
+    {
+        if (dropDown.Visible && dropDown.Bounds.Contains(point))
+        {
+            return true;
+        }
+
+        foreach (ToolStripItem item in dropDown.Items)
+        {
+            if (item is ToolStripDropDownItem { DropDown.Visible: true } child &&
+                IsPointInsideDropDown(child.DropDown, point))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsMouseButtonDown(int message) => message is NativeMethods.WM_LBUTTONDOWN

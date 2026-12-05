@@ -14,6 +14,7 @@ namespace InfoTech.Settings;
     ReadCommentHandling = JsonCommentHandling.Skip,
     AllowTrailingCommas = true)]
 [JsonSerializable(typeof(AppSettings))]
+[JsonSerializable(typeof(DisplayProfile))]
 internal sealed partial class AppSettingsJsonContext : JsonSerializerContext
 {
 }

@@ -164,7 +164,7 @@ internal sealed class WidgetRenderer : IDisposable
 
         foreach (MetricSetting metric in settings.Metrics)
         {
-            if (!metric.Enabled || ToSource(metric, settings.Compact) is not MetricSource source)
+            if (!metric.Enabled || ToSource(metric) is not MetricSource source)
             {
                 continue;
             }
@@ -191,13 +191,12 @@ internal sealed class WidgetRenderer : IDisposable
         return groups.ToArray();
     }
 
-    private static MetricSource? ToSource(MetricSetting metric, bool compact) => metric.Id switch
+    private static MetricSource? ToSource(MetricSetting metric) => metric.Id switch
     {
         MetricIds.CpuUsage => MetricSource.CpuUsage,
         MetricIds.GpuUsage => MetricSource.GpuUsage,
-        // Modo compacto: só porcentagens.
-        MetricIds.CpuTemp => compact ? null : MetricSource.CpuTemp,
-        MetricIds.GpuTemp => compact ? null : MetricSource.GpuTemp,
+        MetricIds.CpuTemp => MetricSource.CpuTemp,
+        MetricIds.GpuTemp => MetricSource.GpuTemp,
         MetricIds.RamUsage => string.Equals(metric.Unit, MetricSetting.UnitGigabytes, StringComparison.OrdinalIgnoreCase)
             ? MetricSource.RamGigabytes
             : MetricSource.RamPercent,

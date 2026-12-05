@@ -33,7 +33,6 @@ internal static class FluentIcons
     public const string Brightness = "\uE706";
     public const string FontSize = "\uE8E9";
     public const string Opacity = "\uEF1F";
-    public const string Compact = "\uE73F";
     public const string Clock = "\uE823";
     public const string Warning = "\uE7BA";
     public const string Startup = "\uE7B5";

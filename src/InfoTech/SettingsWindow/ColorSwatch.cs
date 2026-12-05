@@ -11,18 +11,21 @@ namespace InfoTech.SettingsWindow;
 internal sealed class ColorSwatch : Control
 {
     private bool _selected;
+    private readonly bool _isCustom;
 
-    public ColorSwatch(Color color, string name)
+    public ColorSwatch(Color color, string name, bool isCustom = false)
     {
         SetStyle(
             ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
             | ControlStyles.SupportsTransparentBackColor,
             true);
         SwatchColor = color;
+        _isCustom = isCustom;
         AccessibleName = name;
         AccessibleDescription = "Escolher cor de destaque " + name;
-        Size = new Size(28, 28);
-        Margin = new Padding(0, 0, 3, 0);
+        // Área de toque um pouco maior, mantendo os seletores compactos na mesma linha.
+        Size = new Size(32, 32);
+        Margin = new Padding(0, 0, 2, 0);
         BackColor = Color.Transparent;
         Cursor = Cursors.Hand;
         TabStop = true;
@@ -47,7 +50,7 @@ internal sealed class ColorSwatch : Control
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
         int inset = LogicalToDeviceUnits(5);
-        using (var brush = new SolidBrush(SwatchColor))
+        using (var brush = new SolidBrush(_isCustom ? SettingsTheme.CardHover : SwatchColor))
         {
             g.FillEllipse(brush, inset, inset, Width - (inset * 2) - 1, Height - (inset * 2) - 1);
         }
@@ -64,6 +67,25 @@ internal sealed class ColorSwatch : Control
             int r = LogicalToDeviceUnits(1);
             g.DrawEllipse(ring, r, r, Width - (r * 2) - 1, Height - (r * 2) - 1);
 
+        }
+
+        if (_isCustom)
+        {
+            // Duas linhas desenhadas a partir do centro geométrico evitam o desalinhamento óptico
+            // que a fonte de ícones introduzia no símbolo de adição.
+            int centerX = Width / 2;
+            int centerY = Height / 2;
+            int arm = LogicalToDeviceUnits(4);
+            using var plus = new Pen(SettingsTheme.Text, LogicalToDeviceUnits(2))
+            {
+                StartCap = LineCap.Round,
+                EndCap = LineCap.Round,
+            };
+            g.DrawLine(plus, centerX - arm, centerY, centerX + arm, centerY);
+            g.DrawLine(plus, centerX, centerY - arm, centerX, centerY + arm);
+        }
+        else if (_selected)
+        {
             Color checkColor = SwatchColor.GetBrightness() > 0.65f ? Color.Black : Color.White;
             TextRenderer.DrawText(
                 g,

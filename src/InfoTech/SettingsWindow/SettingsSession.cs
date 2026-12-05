@@ -15,9 +15,10 @@ internal sealed class SettingsSession : IDisposable
     private const int SaveDelayMs = 250;
 
     private readonly Timer _saveTimer = new() { Interval = SaveDelayMs };
+    private readonly SettingsWatcher _watcher;
     private AppSettings _lastSaved;
 
-    public SettingsSession()
+    public SettingsSession(Control owner)
     {
         Settings = SettingsStore.Load();
         // O estado real vem do Windows (chave Run e tarefa agendada), não do arquivo.
@@ -25,6 +26,8 @@ internal sealed class SettingsSession : IDisposable
         Settings.StartWithWindows = Settings.StartElevated || StartupRegistration.IsEnabled();
         _lastSaved = Settings.Clone();
         _saveTimer.Tick += (_, _) => SaveNow();
+        _watcher = new SettingsWatcher(owner);
+        _watcher.SettingsChanged += ReloadExternalSettings;
     }
 
     public AppSettings Settings { get; }
@@ -32,12 +35,60 @@ internal sealed class SettingsSession : IDisposable
     /// <summary>Disparado a cada mudança (a prévia se redesenha).</summary>
     public event Action? Changed;
 
+    /// <summary>Informa que um perfil foi aplicado e que páginas já abertas devem refletir seus valores.</summary>
+    public event Action? DisplayProfileChanged;
+
+    /// <summary>Informa que o cartão Personalizado passou a existir e a Início deve ser recriada.</summary>
+    public event Action? DisplayProfileListChanged;
+
     /// <summary>Registra uma mudança: atualiza a prévia agora e agenda a gravação.</summary>
     public void Commit()
     {
+        // A posição pertence ao processo do widget; esta janela não deve sobrescrevê-la com a
+        // posição que existia quando foi aberta.
+        Settings.CaptureActiveDisplayProfile(includePosition: false);
         Changed?.Invoke();
         _saveTimer.Stop();
         _saveTimer.Start();
+    }
+
+    /// <summary>
+    /// Registra uma alteração que pertence à apresentação do widget. Editar um perfil pronto cria
+    /// (uma única vez) o perfil Personalizado, sem descaracterizar os presets.
+    /// </summary>
+    public void CommitDisplayChange()
+    {
+        bool customActivated = Settings.ActivateCustomDisplayProfile();
+        Commit();
+        if (customActivated)
+        {
+            DisplayProfileListChanged?.Invoke();
+        }
+    }
+
+    public bool SelectDisplayProfile(string name)
+    {
+        if (!Settings.SelectDisplayProfile(name))
+        {
+            return false;
+        }
+
+        Settings.CaptureActiveDisplayProfile(includePosition: false);
+        DisplayProfileChanged?.Invoke();
+        Commit();
+        return true;
+    }
+
+    /// <summary>Restaura o último perfil que tinha métricas após o widget ter sido ocultado automaticamente.</summary>
+    public bool RestoreLastVisibleDisplayProfile()
+    {
+        if (!Settings.RestoreLastVisibleDisplayProfile())
+        {
+            return false;
+        }
+
+        Commit();
+        return true;
     }
 
     public void Flush()
@@ -51,12 +102,15 @@ internal sealed class SettingsSession : IDisposable
     public void Dispose()
     {
         Flush();
+        _watcher.SettingsChanged -= ReloadExternalSettings;
+        _watcher.Dispose();
         _saveTimer.Dispose();
     }
 
     private void SaveNow()
     {
         _saveTimer.Stop();
+        Settings.CaptureActiveDisplayProfile(includePosition: false);
 
         // O widget também grava neste arquivo (posição e ações da bandeja). Em vez de sobrescrever
         // tudo com a cópia aberta nesta janela, parte da versão mais recente e aplica somente os
@@ -71,6 +125,47 @@ internal sealed class SettingsSession : IDisposable
             // valores externos que ela não tocou continuam sendo preservados no próximo salvamento.
             _lastSaved = Settings.Clone();
         }
+    }
+
+    /// <summary>
+    /// Espelha uma troca feita pelo widget ou pela bandeja enquanto a janela de Configurações está aberta.
+    /// A troca chega pelo mesmo settings.json já usado entre os dois processos; não há canal residente
+    /// adicional nem consulta periódica.
+    /// </summary>
+    private void ReloadExternalSettings()
+    {
+        // Uma alteração que o usuário acabou de fazer nesta janela deve ser gravada antes de aceitar
+        // mudanças externas; assim, a última ação explícita continua vencendo em caso de simultaneidade.
+        if (_saveTimer.Enabled)
+        {
+            SaveNow();
+            return;
+        }
+
+        if (!SettingsStore.TryLoad(out AppSettings loaded))
+        {
+            return;
+        }
+
+        bool profileChanged = !string.Equals(Settings.ActiveDisplayProfile, loaded.ActiveDisplayProfile, StringComparison.Ordinal);
+        bool profilesChanged = !ProfilesEqual(Settings.DisplayProfiles, loaded.DisplayProfiles);
+
+        // Mantém a mesma instância que as páginas abertas já usam; CopyFrom troca também as listas
+        // internas de forma segura para que elas vejam o mesmo estado que o widget passou a usar.
+        Settings.CopyFrom(loaded);
+        _lastSaved = Settings.Clone();
+
+        if (profilesChanged)
+        {
+            DisplayProfileListChanged?.Invoke();
+        }
+
+        if (profileChanged)
+        {
+            DisplayProfileChanged?.Invoke();
+        }
+
+        Changed?.Invoke();
     }
 
     /// <summary>
@@ -98,7 +193,6 @@ internal sealed class SettingsSession : IDisposable
         }
 
         if (edited.Alerts.TempWarnC != baseline.Alerts.TempWarnC) destination.Alerts.TempWarnC = edited.Alerts.TempWarnC;
-        if (edited.Compact != baseline.Compact) destination.Compact = edited.Compact;
         if (edited.StartWithWindows != baseline.StartWithWindows) destination.StartWithWindows = edited.StartWithWindows;
         if (edited.StartElevated != baseline.StartElevated) destination.StartElevated = edited.StartElevated;
         if (edited.AlwaysOnTop != baseline.AlwaysOnTop) destination.AlwaysOnTop = edited.AlwaysOnTop;
@@ -108,6 +202,28 @@ internal sealed class SettingsSession : IDisposable
         }
 
         if (edited.UpdateIntervalMs != baseline.UpdateIntervalMs) destination.UpdateIntervalMs = edited.UpdateIntervalMs;
+        if (!string.Equals(edited.ActiveDisplayProfile, baseline.ActiveDisplayProfile, StringComparison.Ordinal))
+        {
+            destination.ActiveDisplayProfile = edited.ActiveDisplayProfile;
+        }
+
+        if (!string.Equals(edited.LastVisibleDisplayProfile, baseline.LastVisibleDisplayProfile, StringComparison.Ordinal))
+        {
+            destination.LastVisibleDisplayProfile = edited.LastVisibleDisplayProfile;
+        }
+
+        // A criação do perfil Personalizado precisa acompanhar a alteração; os demais perfis e
+        // suas posições continuam sendo preservados da versão mais recente gravada pelo widget.
+        if (HasCustomProfile(edited) && !HasCustomProfile(baseline))
+        {
+            DisplayProfile custom = edited.DisplayProfiles.Find(profile => profile.Name == AppSettings.CustomDisplayProfileName)!;
+            destination.DisplayProfiles.RemoveAll(profile => profile.Name == AppSettings.CustomDisplayProfileName);
+            destination.DisplayProfiles.Add(custom.Clone());
+        }
+
+        // Os campos visuais acima já foram mesclados. Espelha-os no perfil ativo sem tocar na
+        // posição, que é atualizada exclusivamente pelo processo residente do widget.
+        destination.CaptureActiveDisplayProfile(includePosition: false);
     }
 
     private static bool MetricsEqual(List<MetricSetting> left, List<MetricSetting> right)
@@ -130,6 +246,24 @@ internal sealed class SettingsSession : IDisposable
         return true;
     }
 
+    private static bool ProfilesEqual(List<DisplayProfile> left, List<DisplayProfile> right)
+    {
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (int index = 0; index < left.Count; index++)
+        {
+            if (!string.Equals(left[index].Name, right[index].Name, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static List<MetricSetting> CloneMetrics(List<MetricSetting> metrics)
     {
         var copy = new List<MetricSetting>(metrics.Count);
@@ -140,4 +274,8 @@ internal sealed class SettingsSession : IDisposable
 
         return copy;
     }
+
+    private static bool HasCustomProfile(AppSettings settings) =>
+        settings.DisplayProfiles.Exists(profile => profile.Name == AppSettings.CustomDisplayProfileName);
+
 }

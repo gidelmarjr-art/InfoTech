@@ -147,6 +147,18 @@ internal abstract class SettingsPage : FlowLayoutPanel
         return toggle;
     }
 
+    /// <summary>Interruptor para uma preferência que pertence ao perfil de exibição.</summary>
+    protected ToggleSwitch CreateDisplayToggle(bool initial, Action<bool> onChanged)
+    {
+        var toggle = new ToggleSwitch(initial);
+        toggle.CheckedChanged += (_, _) =>
+        {
+            onChanged(toggle.Checked);
+            Session.CommitDisplayChange();
+        };
+        return toggle;
+    }
+
     protected ComboBox CreateCombo(IReadOnlyList<string> options, int selectedIndex, Action<int> onChanged, int width = 200)
     {
         var combo = new ComboBox
@@ -166,6 +178,30 @@ internal abstract class SettingsPage : FlowLayoutPanel
         {
             onChanged(combo.SelectedIndex);
             Session.Commit();
+        };
+        return combo;
+    }
+
+    /// <summary>Lista para uma preferência que pertence ao perfil de exibição.</summary>
+    protected ComboBox CreateDisplayCombo(IReadOnlyList<string> options, int selectedIndex, Action<int> onChanged, int width = 200)
+    {
+        var combo = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Width = width,
+            Font = SettingsTheme.Body,
+        };
+
+        foreach (string option in options)
+        {
+            combo.Items.Add(option);
+        }
+
+        combo.SelectedIndex = Math.Clamp(selectedIndex, 0, options.Count - 1);
+        combo.SelectedIndexChanged += (_, _) =>
+        {
+            onChanged(combo.SelectedIndex);
+            Session.CommitDisplayChange();
         };
         return combo;
     }

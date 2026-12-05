@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 using InfoTech.Native;
+using InfoTech.Settings;
 using InfoTech.SettingsWindow;
 using InfoTech.Ui;
 using InfoTech.Updates;
@@ -22,6 +23,7 @@ internal sealed class TrayController : IDisposable
     private readonly ToolStripMenuItem _lockItem;
     private readonly ToolStripMenuItem _clickThroughItem;
     private readonly ToolStripMenuItem _topMostItem;
+    private readonly ToolStripMenuItem _profilesItem;
     private readonly NotifyIcon _icon;
     private readonly Icon _appIcon;
 
@@ -33,6 +35,13 @@ internal sealed class TrayController : IDisposable
         _lockItem = CreateItem("Travar posição", FluentIcons.Lock, () => _overlay.Locked = !_overlay.Locked);
         _clickThroughItem = CreateItem("Ignorar o mouse", FluentIcons.Mouse, () => _overlay.ClickThrough = !_overlay.ClickThrough);
         _topMostItem = CreateItem("Sempre visível", FluentIcons.Pin, () => _overlay.AlwaysOnTop = !_overlay.AlwaysOnTop);
+        _profilesItem = new ToolStripMenuItem("Perfil")
+        {
+            Tag = FluentIcons.Monitor,
+            Padding = new Padding(36, 5, 12, 5),
+            DropDownDirection = ToolStripDropDownDirection.Right,
+        };
+        _profilesItem.DropDownOpening += OnProfilesDropDownOpening;
 
         _menu = new ContextMenuStrip
         {
@@ -52,6 +61,7 @@ internal sealed class TrayController : IDisposable
         _menu.Items.Add(_lockItem);
         _menu.Items.Add(_clickThroughItem);
         _menu.Items.Add(_topMostItem);
+        _menu.Items.Add(_profilesItem);
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add(CreateItem("Configurações", FluentIcons.Settings, OpenSettings));
         _menu.Items.Add(CreateItem("Verificar atualizações…", FluentIcons.Update, CheckForUpdates));
@@ -88,6 +98,7 @@ internal sealed class TrayController : IDisposable
     public void Dispose()
     {
         _menu.Closed -= OnMenuClosed;
+        _profilesItem.DropDownOpening -= OnProfilesDropDownOpening;
         _icon.MouseClick -= OnIconMouseClick;
         _icon.MouseDown -= OnIconMouseDown;
         _overlay.VisibleChanged -= OnOverlayVisibleChanged;
@@ -129,6 +140,7 @@ internal sealed class TrayController : IDisposable
         _lockItem.Checked = _overlay.Locked;
         _clickThroughItem.Checked = _overlay.ClickThrough;
         _topMostItem.Checked = _overlay.AlwaysOnTop;
+        UpdateProfilesMenu();
     }
 
     private void OnMenuClosed(object? sender, ToolStripDropDownClosedEventArgs e) => _overlay.SetContextMenuOpen(false);
@@ -159,7 +171,49 @@ internal sealed class TrayController : IDisposable
             : "InfoTech (oculto, clique para mostrar)";
     }
 
-    private void ToggleOverlay() => _overlay.Visible = !_overlay.Visible;
+    private void ToggleOverlay()
+    {
+        if (_overlay.Visible)
+        {
+            _overlay.HideWidget();
+        }
+        else
+        {
+            _overlay.ShowWidget();
+        }
+    }
+
+    private void UpdateProfilesMenu()
+    {
+        _profilesItem.DropDownItems.Clear();
+        AppSettings settings = SettingsStore.Load();
+        foreach (DisplayProfile profile in settings.DisplayProfiles)
+        {
+            string name = profile.Name;
+            var item = new ToolStripMenuItem(name, null, (_, _) => SelectDisplayProfile(name))
+            {
+                Checked = name == settings.ActiveDisplayProfile,
+            };
+            _profilesItem.DropDownItems.Add(item);
+        }
+    }
+
+    /// <summary>Atualiza o submenu nativo imediatamente antes de ele ser mostrado.</summary>
+    private void OnProfilesDropDownOpening(object? sender, EventArgs e)
+    {
+        UpdateProfilesMenu();
+    }
+
+    /// <summary>Aplica o perfil tanto pelo menu da bandeja quanto pelo menu do widget.</summary>
+    private void SelectDisplayProfile(string name)
+    {
+        if (_overlay.SelectDisplayProfile(name))
+        {
+            // O ContextMenuStrip compartilhado deve encerrar por completo depois da escolha.
+            // Isso atualiza imediatamente seu estado e evita um submenu órfão na próxima abertura.
+            _menu.Close(ToolStripDropDownCloseReason.ItemClicked);
+        }
+    }
 
     /// <summary>Fecha também o painel em processo separado antes de encerrar o widget.</summary>
     private void ExitApplication()

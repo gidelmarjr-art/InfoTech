@@ -14,6 +14,7 @@ internal sealed class HomePage : SettingsPage
     private readonly SettingsCard _metricsCard;
     private readonly SettingsCard _appearanceCard;
     private readonly SettingsCard _updateCard;
+    private readonly List<SettingsCard> _profileCards = new();
     private readonly CancellationTokenSource _updateCancellation = new();
     private UpdateRelease? _availableUpdate;
 
@@ -21,6 +22,14 @@ internal sealed class HomePage : SettingsPage
         : base("Início", session)
     {
         Controls.Add(new WidgetPreview(session));
+
+        AddSection("Perfis de exibição");
+        foreach (DisplayProfile profile in session.Settings.DisplayProfiles)
+        {
+            string name = profile.Name;
+            SettingsCard card = AddCard(FluentIcons.Monitor, name, string.Empty, onClick: () => SelectProfile(name));
+            _profileCards.Add(card);
+        }
 
         AddSection("Atualizações");
         _updateCard = AddCard(
@@ -132,5 +141,32 @@ internal sealed class HomePage : SettingsPage
         string theme = s.Theme switch { "light" => "claro", "system" => "do sistema", _ => "escuro" };
         int opacity = (int)Math.Round(s.Opacity * 100);
         _appearanceCard.Description = $"{layout}, tema {theme}, opacidade {opacity}%";
+
+        foreach (SettingsCard card in _profileCards)
+        {
+            DisplayProfile? profile = s.DisplayProfiles.Find(candidate => candidate.Name == card.Title);
+            if (profile is null)
+            {
+                continue;
+            }
+
+            string selected = profile.Name == s.ActiveDisplayProfile ? " · em uso" : string.Empty;
+            card.Description = ProfileSummary(profile) + selected;
+            card.DescriptionIsAccent = profile.Name == s.ActiveDisplayProfile;
+        }
     }
+
+    private void SelectProfile(string name)
+    {
+        Session.SelectDisplayProfile(name);
+    }
+
+    private static string ProfileSummary(DisplayProfile profile) => profile.Name switch
+    {
+        "Padrão" => "CPU, GPU e RAM · consumo diário, sem temperaturas",
+        "Completo" => "CPU, GPU, RAM e temperaturas · leitura completa · 100%",
+        "Compacto" => "CPU e RAM · menor espaço e sem sensores adicionais · 100%",
+        AppSettings.CustomDisplayProfileName => "Suas métricas e preferências de exibição",
+        _ => $"{profile.Metrics.FindAll(metric => metric.Enabled).Count} métricas · {(int)Math.Round(profile.Opacity * 100)}%",
+    };
 }

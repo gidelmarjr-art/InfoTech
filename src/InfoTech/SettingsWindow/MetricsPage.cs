@@ -11,12 +11,30 @@ namespace InfoTech.SettingsWindow;
 internal sealed class MetricsPage : SettingsPage
 {
     private readonly List<SettingsCard> _metricCards = new();
+    private readonly SettingsCard _visibilityCard;
+    private readonly Button _showWidgetButton;
     private int _firstCardIndex;
 
     public MetricsPage(SettingsSession session)
         : base("Métricas", session)
     {
-        AddSection("Métricas exibidas · use as setas para mudar a ordem no widget");
+        AddSection("Métricas exibidas · todas as opções ficam disponíveis");
+        _showWidgetButton = new Button
+        {
+            Text = "Mostrar widget",
+            AutoSize = true,
+            FlatStyle = FlatStyle.System,
+            Cursor = Cursors.Hand,
+            Visible = false,
+        };
+        _showWidgetButton.Click += (_, _) => RestoreLastVisibleProfile();
+        _visibilityCard = AddCard(
+            FluentIcons.Info,
+            string.Empty,
+            string.Empty,
+            _showWidgetButton);
+        session.Changed += UpdateWidgetVisibilityFeedback;
+        UpdateWidgetVisibilityFeedback();
         _firstCardIndex = Controls.Count;
         BuildMetricCards();
 
@@ -27,8 +45,18 @@ internal sealed class MetricsPage : SettingsPage
             FluentIcons.Memory,
             "Unidade da RAM",
             "Porcentagem da memória em uso ou quantidade usada em GB",
-            CreateCombo(["Porcentagem (%)", "Gigabytes (GB)"], gb ? 1 : 0,
+            CreateDisplayCombo(["Porcentagem (%)", "Gigabytes (GB)"], gb ? 1 : 0,
                 index => ram.Unit = index == 1 ? MetricSetting.UnitGigabytes : MetricSetting.UnitPercent));
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            Session.Changed -= UpdateWidgetVisibilityFeedback;
+        }
+
+        base.Dispose(disposing);
     }
 
     public static string ShortName(string id) => id switch
@@ -78,7 +106,7 @@ internal sealed class MetricsPage : SettingsPage
             up.Click += (_, _) => MoveMetric(index, -1);
             down.Click += (_, _) => MoveMetric(index, +1);
 
-            ToggleSwitch toggle = CreateToggle(metric.Enabled, on => metric.Enabled = on);
+            ToggleSwitch toggle = CreateDisplayToggle(metric.Enabled, on => metric.Enabled = on);
             toggle.Margin = new Padding(12, 2, 0, 0);
 
             var card = new SettingsCard(glyph, title, description, CreateRow(up, down, toggle));
@@ -105,9 +133,48 @@ internal sealed class MetricsPage : SettingsPage
         }
 
         (metrics[index], metrics[target]) = (metrics[target], metrics[index]);
-        Session.Commit();
+        Session.CommitDisplayChange();
 
         // Recria depois do clique terminar (o botão clicado é descartado na reconstrução).
         BeginInvoke(BuildMetricCards);
+    }
+
+    private void UpdateWidgetVisibilityFeedback()
+    {
+        bool empty = !Session.Settings.HasEnabledMetrics();
+        _showWidgetButton.Visible = empty;
+        _visibilityCard.Title = empty
+            ? "Widget oculto automaticamente"
+            : $"Perfil atual: {Session.Settings.ActiveDisplayProfile}";
+        _visibilityCard.Description = empty
+            ? "Nenhuma métrica está ligada. Ative uma opção ou restaure o último perfil exibido."
+            : "Ao alterar métricas ou a ordem, suas escolhas são salvas em Personalizado.";
+        if (empty)
+        {
+            _visibilityCard.DescriptionIsWarning = true;
+        }
+        else
+        {
+            _visibilityCard.DescriptionIsAccent = true;
+        }
+        _visibilityCard.PerformLayout();
+    }
+
+    private void RestoreLastVisibleProfile()
+    {
+        if (!Session.RestoreLastVisibleDisplayProfile())
+        {
+            return;
+        }
+
+        // A reconstrução ocorre após o clique terminar para que todos os toggles reflitam o
+        // perfil restaurado sem descartar o controle enquanto ele ainda recebe o evento.
+        BeginInvoke(() =>
+        {
+            if (FindForm() is SettingsForm form)
+            {
+                form.RefreshDisplayPages();
+            }
+        });
     }
 }
