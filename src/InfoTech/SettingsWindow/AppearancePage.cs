@@ -8,7 +8,7 @@ using InfoTech.Ui;
 
 namespace InfoTech.SettingsWindow;
 
-/// <summary>Aparência: layout, tema, cor de destaque, opacidade, tamanho do texto e modo compacto (RF-14).</summary>
+/// <summary>Aparência: layout, tema, cor de destaque, opacidade e tamanho do texto (RF-14).</summary>
 internal sealed class AppearancePage : SettingsPage
 {
     private static readonly (string Hex, string Name)[] Accents =
@@ -25,6 +25,7 @@ internal sealed class AppearancePage : SettingsPage
     private static readonly double[] FontScales = [0.8, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75, 2.0];
 
     private readonly List<ColorSwatch> _swatches = new();
+    private ColorSwatch? _customSwatch;
     private readonly SettingsCard _accentCard;
 
     public AppearancePage(SettingsSession session)
@@ -34,11 +35,11 @@ internal sealed class AppearancePage : SettingsPage
 
         AddSection("Widget");
         AddCard(FluentIcons.Layout, "Layout", "Métricas lado a lado ou uma embaixo da outra",
-            CreateCombo(["Horizontal", "Vertical"], s.Layout == "vertical" ? 1 : 0,
+            CreateDisplayCombo(["Horizontal", "Vertical"], s.Layout == "vertical" ? 1 : 0,
                 i => s.Layout = i == 1 ? "vertical" : "horizontal"));
 
         AddCard(FluentIcons.Brightness, "Tema", "Cor de fundo e do texto do widget",
-            CreateCombo(["Escuro", "Claro", "Conforme o sistema"], s.Theme switch { "light" => 1, "system" => 2, _ => 0 },
+            CreateDisplayCombo(["Escuro", "Claro", "Conforme o sistema"], s.Theme switch { "light" => 1, "system" => 2, _ => 0 },
                 i => s.Theme = i switch { 1 => "light", 2 => "system", _ => "dark" }));
 
         _accentCard = AddCard(
@@ -51,12 +52,9 @@ internal sealed class AppearancePage : SettingsPage
 
         int scaleIndex = Array.FindIndex(FontScales, v => Math.Abs(v - s.FontScale) < 0.01);
         AddCard(FluentIcons.FontSize, "Tamanho do texto", null,
-            CreateCombo(Array.ConvertAll(FontScales, v => ((int)Math.Round(v * 100)).ToString(CultureInfo.InvariantCulture) + "%"),
+            CreateDisplayCombo(Array.ConvertAll(FontScales, v => ((int)Math.Round(v * 100)).ToString(CultureInfo.InvariantCulture) + "%"),
                 scaleIndex < 0 ? 2 : scaleIndex,
                 i => s.FontScale = FontScales[i], width: 120));
-
-        AddCard(FluentIcons.Compact, "Modo compacto", "Mostra só as porcentagens, sem as temperaturas",
-            CreateToggle(s.Compact, on => s.Compact = on));
 
         AddSection("Janela de configurações");
         AddCard(FluentIcons.Brightness, "Tema desta janela", "Claro, escuro ou igual ao do Windows",
@@ -111,29 +109,13 @@ internal sealed class AppearancePage : SettingsPage
             swatchRow.Controls.Add(swatch);
         }
 
-        var custom = new Button
+        _customSwatch = new ColorSwatch(Color.Empty, "Adicionar cor personalizada", isCustom: true)
         {
-            Text = "Personalizar cor…",
-            AutoSize = true,
-            FlatStyle = FlatStyle.System,
-            Cursor = Cursors.Hand,
-            Margin = new Padding(0, 2, 0, 0),
+            Selected = AccentName(Session.Settings.AccentColor) == "Personalizada",
         };
-        custom.Click += (_, _) => PickCustomColor();
-
-        var picker = new FlowLayoutPanel
-        {
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            WrapContents = false,
-            FlowDirection = FlowDirection.TopDown,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty,
-            BackColor = SettingsTheme.Card,
-        };
-        picker.Controls.Add(swatchRow);
-        picker.Controls.Add(custom);
-        return picker;
+        _customSwatch.Click += (_, _) => PickCustomColor();
+        swatchRow.Controls.Add(_customSwatch);
+        return swatchRow;
     }
 
     private void SelectAccent(string hex)
@@ -144,8 +126,13 @@ internal sealed class AppearancePage : SettingsPage
             _swatches[i].Selected = string.Equals(Accents[i].Hex, hex, StringComparison.OrdinalIgnoreCase);
         }
 
+        if (_customSwatch is not null)
+        {
+            _customSwatch.Selected = AccentName(hex) == "Personalizada";
+        }
+
         _accentCard.Description = AccentDescription(hex);
-        Session.Commit();
+        Session.CommitDisplayChange();
     }
 
     private static string AccentDescription(string hex) => $"Cor dos rótulos · {AccentName(hex)} selecionado";
@@ -187,7 +174,7 @@ internal sealed class AppearancePage : SettingsPage
         var value = new Label
         {
             AutoSize = false,
-            Width = 48,
+            Width = 56,
             Height = 28,
             TextAlign = ContentAlignment.MiddleRight,
             Text = percent.ToString(CultureInfo.InvariantCulture) + "%",
@@ -214,7 +201,7 @@ internal sealed class AppearancePage : SettingsPage
         {
             value.Text = slider.Value.ToString(CultureInfo.InvariantCulture) + "%";
             Session.Settings.Opacity = slider.Value / 100.0;
-            Session.Commit();
+            Session.CommitDisplayChange();
         };
 
         return CreateRow(value, slider);

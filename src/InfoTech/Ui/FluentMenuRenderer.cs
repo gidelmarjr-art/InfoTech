@@ -91,6 +91,7 @@ internal sealed class FluentMenuRenderer : ToolStripRenderer
             var iconBounds = new Rectangle(iconLeft, 0, iconWidth, e.Item.Height);
             TextRenderer.DrawText(e.Graphics, glyph, _iconFont, iconBounds, color, IconFlags);
         }
+
     }
 
     protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)

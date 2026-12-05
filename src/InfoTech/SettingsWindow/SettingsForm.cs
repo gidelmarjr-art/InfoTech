@@ -30,7 +30,7 @@ internal sealed class SettingsForm : Form
         (FluentIcons.Info, "Sobre"),
     ];
 
-    private readonly SettingsSession _session = new();
+    private readonly SettingsSession _session;
     private readonly NavItem[] _navItems;
     private readonly SettingsPage?[] _pages = new SettingsPage?[Sections.Length];
     private readonly Panel _content;
@@ -43,6 +43,7 @@ internal sealed class SettingsForm : Form
 
     public SettingsForm(int initialSection = HomeSection)
     {
+        _session = new SettingsSession(this);
         Text = WindowTitle;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96f, 96f);
@@ -94,6 +95,9 @@ internal sealed class SettingsForm : Form
         Controls.Add(_content);
         Controls.Add(nav);
 
+        _session.DisplayProfileChanged += RefreshDisplayPages;
+        _session.DisplayProfileListChanged += RecreateHomePage;
+
         Navigate(Math.Clamp(initialSection, 0, Sections.Length - 1));
     }
 
@@ -125,10 +129,42 @@ internal sealed class SettingsForm : Form
     {
         if (disposing)
         {
+            _session.DisplayProfileChanged -= RefreshDisplayPages;
+            _session.DisplayProfileListChanged -= RecreateHomePage;
             _session.Dispose();
         }
 
         base.Dispose(disposing);
+    }
+
+    private void RecreateProfilePages()
+    {
+        // As páginas mantêm controles ligados ao objeto de configuração anterior. Como o perfil é
+        // escolhido em Início, recriá-las garante que Métricas e Aparência mostrem os novos valores.
+        for (int index = MetricsSection; index <= BehaviorSection; index++)
+        {
+            _pages[index]?.Dispose();
+            _pages[index] = null;
+        }
+    }
+
+    private void RecreateHomePage()
+    {
+        // O perfil Personalizado foi criado em Métricas ou Aparência; Início será reconstruída
+        // ao ser aberta para incluir o novo cartão sem descartar a página em edição.
+        _pages[HomeSection]?.Dispose();
+        _pages[HomeSection] = null;
+    }
+
+    internal void RefreshDisplayPages()
+    {
+        int current = _current;
+        RecreateProfilePages();
+        if (current is MetricsSection or AppearanceSection or BehaviorSection)
+        {
+            _current = -1;
+            Navigate(current);
+        }
     }
 
     private void Navigate(int index)

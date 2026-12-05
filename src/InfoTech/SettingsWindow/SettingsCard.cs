@@ -109,7 +109,7 @@ internal sealed class SettingsCard : Panel
 
         UpdateHeight();
 
-        if (_action is not null)
+        if (_action?.Visible == true)
         {
             int right = LogicalToDeviceUnits(16);
             _action.Location = new Point(
@@ -211,7 +211,7 @@ internal sealed class SettingsCard : Panel
         int contentHeight = string.IsNullOrEmpty(_description)
             ? layout.TitleHeight
             : layout.TitleHeight + layout.DescriptionHeight + LogicalToDeviceUnits(2);
-        int actionHeight = _action?.Height ?? 0;
+        int actionHeight = _action?.Visible == true ? _action.Height : 0;
         int desiredHeight = Math.Max(LogicalToDeviceUnits(_description is null ? 60 : 72), Math.Max(contentHeight, actionHeight) + verticalPadding);
 
         if (Height != desiredHeight)
@@ -227,7 +227,7 @@ internal sealed class SettingsCard : Panel
         int iconLeft = LogicalToDeviceUnits(18);
         int iconWidth = LogicalToDeviceUnits(22);
         int left = iconLeft + iconWidth + LogicalToDeviceUnits(18);
-        int right = _action is not null
+        int right = _action?.Visible == true
             ? Width - LogicalToDeviceUnits(32) - _action.Width
             : Width - LogicalToDeviceUnits(_clickable ? 48 : 16);
         int width = Math.Max(LogicalToDeviceUnits(80), right - left);
