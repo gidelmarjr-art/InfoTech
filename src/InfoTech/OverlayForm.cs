@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using InfoTech.Alerts;
+using InfoTech.History;
 using InfoTech.Native;
 using InfoTech.Rendering;
 using InfoTech.Sensors;
@@ -33,6 +34,7 @@ internal sealed class OverlayForm : Form
     private readonly WidgetRenderer _renderer = new();
     private readonly SettingsWatcher _watcher;
     private readonly TemperatureAlertMonitor _temperatureAlerts = new();
+    private readonly MetricHistoryBuffer _history;
     private readonly Timer _deferredReloadTimer;
     private readonly object _snapshotLock = new();
     private readonly Action _applyLatestSnapshot;
@@ -46,14 +48,20 @@ internal sealed class OverlayForm : Form
     private nint _menuMouseHook;
     private long _deferReloadUntil;
     private bool _contextMenuOpen;
+    private bool _temporaryDialogOpen;
     private bool _hiddenForNoMetrics;
     private Action<TemperatureAlert>? _temperatureAlertSink;
+    private Action? _historyDialogRequestSink;
+
+    /// <summary>Notifica apenas o diálogo aberto de que uma amostra existente atualizou o resumo.</summary>
+    public event Action<HistorySummary>? HistoryUpdated;
 
     public OverlayForm(AppSettings settings, SensorService sensors)
     {
         _settings = settings;
         _sensors = sensors;
-        _applyLatestSnapshot = ApplyLatestSnapshot;
+        _history = new MetricHistoryBuffer(settings.UpdateIntervalMs);
+        _applyLatestSnapshot = () => ApplyLatestSnapshot(recordHistory: true);
         _foregroundChanged = OnForegroundChanged; // mantido em campo para o GC não coletar o callback
         _mouseButtonPressed = OnLowLevelMouseButtonPressed;
         _deferredReloadTimer = new Timer { Interval = OwnWriteGraceMs };
@@ -193,6 +201,27 @@ internal sealed class OverlayForm : Form
     /// <summary>Recebe a ação que mostra o alerta nativo da bandeja; não cria outro canal entre processos.</summary>
     public void SetTemperatureAlertSink(Action<TemperatureAlert>? sink) => _temperatureAlertSink = sink;
 
+    /// <summary>Recebe o pedido pontual da aba de Configurações para abrir o resumo no processo do widget.</summary>
+    public void SetHistoryDialogRequestSink(Action? sink) => _historyDialogRequestSink = sink;
+
+    /// <summary>Cria o resumo efêmero para o diálogo da bandeja, sem gravar ou consultar sensores.</summary>
+    public HistorySummary CreateHistorySummary() => _history.CreateSummary();
+
+    /// <summary>Tema salvo para o diálogo temporário acompanhar a preferência da janela de Configurações.</summary>
+    public string SettingsWindowTheme => _settings.SettingsWindowTheme;
+
+    /// <summary>
+    /// Suspende temporariamente o reforço de janela no topo enquanto um diálogo do widget precisa receber foco.
+    /// </summary>
+    public void SetTemporaryDialogOpen(bool open)
+    {
+        _temporaryDialogOpen = open;
+        if (!open)
+        {
+            BringToTopMost();
+        }
+    }
+
     /// <summary>Evita que o reforço de "sempre visível" cubra o menu de contexto do próprio app.</summary>
     public void SetContextMenuOpen(bool open)
     {
@@ -257,6 +286,7 @@ internal sealed class OverlayForm : Form
 
         // Aceita o pedido "mostrar o widget" mesmo vindo de um processo sem administrador.
         NativeMethods.ChangeWindowMessageFilterEx(Handle, Program.ShowWidgetMessage, NativeMethods.MSGFLT_ALLOW, 0);
+        NativeMethods.ChangeWindowMessageFilterEx(Handle, Program.ShowHistoryMessage, NativeMethods.MSGFLT_ALLOW, 0);
     }
 
     protected override void WndProc(ref Message m)
@@ -264,6 +294,12 @@ internal sealed class OverlayForm : Form
         if (Program.ShowWidgetMessage != 0 && m.Msg == (int)Program.ShowWidgetMessage)
         {
             ShowWidget();
+            return;
+        }
+
+        if (Program.ShowHistoryMessage != 0 && m.Msg == (int)Program.ShowHistoryMessage)
+        {
+            _historyDialogRequestSink?.Invoke();
             return;
         }
 
@@ -350,6 +386,7 @@ internal sealed class OverlayForm : Form
             _watcher.Dispose();
             _deferredReloadTimer.Dispose();
             _renderer.Dispose();
+            _history.Clear();
         }
 
         RemoveForegroundHook();
@@ -386,6 +423,7 @@ internal sealed class OverlayForm : Form
             loaded.WindowY = Top;
         }
         _settings = loaded;
+        _history.ConfigureInterval(_settings.UpdateIntervalMs);
 
         if (!_settings.HasEnabledMetrics())
         {
@@ -463,7 +501,7 @@ internal sealed class OverlayForm : Form
         }
     }
 
-    private void ApplyLatestSnapshot()
+    private void ApplyLatestSnapshot(bool recordHistory = false)
     {
         SensorSnapshot snapshot;
         lock (_snapshotLock)
@@ -480,6 +518,18 @@ internal sealed class OverlayForm : Form
         if (_temperatureAlerts.Evaluate(snapshot, _settings.Alerts) is TemperatureAlert alert)
         {
             _temperatureAlertSink?.Invoke(alert);
+        }
+
+        if (recordHistory)
+        {
+            // A amostra já veio do SensorService; registrar o struct não gera polling, I/O ou alocação.
+            _history.Add(snapshot);
+            // Só percorre o buffer quando o diálogo temporário está inscrito; não há trabalho extra em repouso.
+            Action<HistorySummary>? historyUpdated = HistoryUpdated;
+            if (historyUpdated is not null)
+            {
+                historyUpdated(_history.CreateSummary());
+            }
         }
 
         // Reforço barato (uma chamada por segundo) para casos em que nenhum app novo vem para frente,
@@ -724,7 +774,7 @@ internal sealed class OverlayForm : Form
 
     private void BringToTopMost()
     {
-        if (!_settings.AlwaysOnTop || !IsHandleCreated || !Visible || _contextMenuOpen)
+        if (!_settings.AlwaysOnTop || !IsHandleCreated || !Visible || _contextMenuOpen || _temporaryDialogOpen)
         {
             return;
         }

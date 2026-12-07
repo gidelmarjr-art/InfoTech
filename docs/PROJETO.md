@@ -51,6 +51,7 @@ O projeto é de **uso pessoal e de portfólio** do autor.
 | RF-20 | Ao desligar todas as métricas, o widget é ocultado automaticamente e os leitores opcionais são liberados. Ativar qualquer métrica o exibe novamente; “Mostrar widget” restaura o último perfil que continha métricas. |
 | RF-21 | Com notificações de temperatura ativadas, o Windows avisa quando CPU ou GPU cruzar o limite configurado. O alerta usa a leitura existente, não cria polling adicional e só volta a disparar após a temperatura sair da faixa crítica. |
 | RF-22 | A janela de Configurações permite navegação integral por teclado, expõe nomes e descrições aos leitores de tela, mostra foco visível e comunica seleção, alertas e estados também por texto ou ícone. |
+| RF-23 | O widget mantém em memória um histórico circular de, no máximo, cinco minutos e mostra, pelo menu da bandeja ou pela aba **Histórico** de Configurações, mínimos, máximos e médias recentes de CPU, GPU, RAM e temperaturas disponíveis. O diálogo se atualiza somente quando a leitura existente chega. O histórico não gera gráficos, arquivos, polling ou canal residente entre processos e é limpo ao encerrar o widget. |
 
 ## 4. Requisitos não funcionais
 
@@ -90,6 +91,7 @@ Os valores abaixo são **metas de projeto**, a serem medidas (seção 14), não 
 | D-15 | **Perfis de exibição com Personalizado único**: Padrão, Completo e Compacto são presets imutáveis de apresentação (métricas, layout, opacidade e posição). Ao editar Métricas ou Aparência, o estado atual é salvo em Personalizado e esse passa a ser o perfil ativo. Padrão mostra consumos de CPU, GPU e RAM sem temperaturas; Completo inclui temperaturas; Compacto limita-se a CPU e RAM, sem sensores adicionais, com opacidade total. Sem métrica ativa, o widget se oculta e “Mostrar widget” restaura o último perfil visível | Troca rápida, mantém todos os controles disponíveis, evita estados ambíguos e não adiciona timers ou dependências; selecionar Completo é uma ação explícita e pode carregar a LHM sob demanda | Perfis livres com criação/exclusão nesta fase; incluir inicialização, alertas ou tema da janela no perfil |
 | D-16 | **Notificações de temperatura opt-in pela bandeja do Windows**: o alerta é avaliado quando o `SensorSnapshot` existente chega à interface; o mesmo sensor só pode alertar de novo depois de esfriar 2 °C abaixo do limite | Não adiciona timer, thread, consulta ou dependência; evita spam quando a temperatura oscila no limite | Polling exclusivo para alertas; notificação a cada leitura; serviço residente separado |
 | D-17 | **Acessibilidade com controles nativos e foco desenhado nos componentes próprios**: a ordem de Tab segue a navegação lateral e os controles da página; cartões acionáveis, paleta, interruptores e botões de ícone expõem semântica e foco pelo teclado | Mantém a interface leve, sem biblioteca externa, e beneficia teclado e leitores de tela sem alterar o processo residente do widget | Camada de UI de terceiros; atalhos exclusivos do mouse; comunicar estado apenas por cor |
+| D-18 | **Histórico recente circular e efêmero no processo do widget**: cada `SensorSnapshot` já entregue à interface é copiado para um array fixo de structs, dimensionado para até cinco minutos no intervalo configurado. A bandeja abre um diálogo temporário com mínimo, máximo e média, atualizado pelo próprio snapshot; a aba **Histórico** de Configurações exibe a cobertura e envia uma mensagem pontual para abrir esse diálogo no widget. O buffer é limpo ao encerrar | Não cria leitura extra, timer, gráfico, arquivo nem canal residente entre os processos; o custo residente é fixo e pequeno | Histórico em disco; gráficos contínuos; processo ou canal de comunicação adicional para a janela de Configurações |
 
 > Pontos que **precisam ser validados na prática** antes de dar como certos: (a) se `GetSystemTimes` fica próximo o suficiente do número do Gerenciador de Tarefas, que usa outro cálculo; (b) quais sensores de GPU a LHM entrega no notebook do usuário (principalmente GPU integrada); (c) se o uso de GPU pelos contadores "GPU Engine" do Windows é leve o bastante para dispensar a LHM quando só o GPU % estiver ligado (decisão D-03 depende disso); (d) ~~o resultado do teste de runtime da D-09~~ (feito em 28/11/2026: .NET 10).
 
@@ -290,6 +292,11 @@ Cada fase só termina quando todos os critérios de aceite forem atendidos.
 - Foco visível em cartões acionáveis, botões de ícone, interruptores, paleta e navegação; Enter/Espaço ativam os controles próprios.
 - `AccessibleName`, `AccessibleDescription` e papéis adequados para os controles próprios e suas ações; Esc cancela/fecha os diálogos de atualização.
 - Aceite: estados ativos, seleção de cor e avisos são compreensíveis sem depender apenas de cor; sem dependência adicional ou alteração no processo do widget.
+
+**Fase 11 — Histórico leve em memória**
+- Buffer circular de structs para, no máximo, cinco minutos de amostras já lidas, sem arquivo, rede, timer ou polling novo.
+- Item “Histórico recente” no menu do widget e da bandeja, e uma aba **Histórico** em Configurações, abrindo um diálogo temporário com mínimo, máximo e média de CPU, GPU, RAM e temperaturas quando disponíveis. O diálogo atualiza quando chega uma nova amostra, sem timer próprio.
+- Aceite: não há gráfico contínuo no widget, não há persistência nem comunicação extra com Configurações, o resumo respeita leituras indisponíveis e o buffer é descartado ao encerrar o widget.
 
 **Ideias futuras (fora do escopo atual)**
 - Mini gráfico (sparkline), disco e rede, perfis por monitor.

@@ -4,8 +4,8 @@ Memória compartilhada entre Claude, Codex e o usuário. **Todo agente deve ler 
 
 ## Estado atual
 
-- Fase atual: **Fase 10 — Acessibilidade da janela de Configurações**.
-- Última fase concluída: **Fase 9 — Notificações de temperatura**
+- Fase atual: **Fase 11 — Histórico leve em memória**.
+- Última fase concluída: **Fase 10 — Acessibilidade da janela de Configurações**
 - Branch principal: `main`
 
 ## Em andamento
@@ -76,6 +76,8 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 ## Registro de trabalho
 
 Formato: `data — agente — o que mudou — o que falta`. Entradas mais recentes no topo.
+
+- 07/12/2026 — Codex — Iniciada a Fase 11: o widget passa a manter um buffer circular de structs, dimensionado para no máximo cinco minutos conforme o intervalo de leitura. Cada entrada reaproveita exclusivamente o `SensorSnapshot` já entregue à interface; não há timer, polling, sensor, arquivo, rede ou processo novo. O novo item “Histórico recente” na bandeja e no menu do widget abre um diálogo temporário com mínimo, máximo e média de CPU, GPU, RAM e temperaturas disponíveis; ele é atualizado somente quando chega uma nova amostra. O layout do diálogo usa áreas ancoradas, preservando o botão Fechar mesmo em tamanho reduzido. A nova aba Histórico em Configurações detalha intervalo, capacidade e métricas ativas e abre o resumo no processo do widget por uma mensagem pontual, sem compartilhar buffer ou iniciar sensores extras. Enquanto o diálogo está aberto, ele recebe foco e o reforço de “sempre visível” do widget é suspenso; ao fechá-lo, o widget retoma sua prioridade normal. Incluídos testes unitários do cálculo, capacidade, reconfiguração e limpeza. Build Release: 0 avisos, 0 erros; suíte xUnit: 22 testes aprovados. Falta validar visualmente o diálogo, a abertura pela nova aba, a atualização ao vivo, conferir o comportamento após alterar o intervalo e medir a memória privada do widget.
 
 - 07/12/2026 — Codex — Iniciada a Fase 10: a janela de Configurações recebe navegação lateral por teclado, foco visível e ativação por Enter/Espaço nos controles próprios. Cartões acionáveis, interruptores, botões de ícone e paleta passam a ter nomes, descrições e papéis acessíveis; os cartões propagam contexto às ações nativas internas. Estados de seleção, ativação e aviso também são expostos em texto/ícone, não só por cor. Os diálogos de atualização passam a aceitar Esc para cancelar/fechar. Builds Release do app e dos testes: 0 avisos, 0 erros. Falta validação manual de teclado/leitor de tela e a medição de memória privada do widget.
 

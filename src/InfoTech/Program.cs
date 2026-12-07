@@ -38,6 +38,9 @@ internal static class Program
     /// </summary>
     public static uint ShowWidgetMessage { get; } = NativeMethods.RegisterWindowMessage("InfoTech.ShowWidget");
 
+    /// <summary>Pedido pontual vindo de Configurações para abrir o resumo no processo que possui o buffer.</summary>
+    public static uint ShowHistoryMessage { get; } = NativeMethods.RegisterWindowMessage("InfoTech.ShowHistory");
+
     /// <summary>Verdadeiro se o processo está rodando como administrador.</summary>
     public static bool IsElevated { get; } = CheckElevated();
 
@@ -157,6 +160,19 @@ internal static class Program
             NativeMethods.PostMessage(window, ShowWidgetMessage, 0, 0);
         }
     }
+
+    /// <summary>
+    /// Pede ao widget já aberto para mostrar o histórico que só existe na memória dele. A mensagem é
+    /// pontual, não transfere dados e não mantém um canal entre os processos.
+    /// </summary>
+    internal static bool TryShowExistingHistory()
+    {
+        nint window = NativeMethods.FindWindow(null, OverlayForm.WindowTitle);
+        return window != 0 && PostHistoryMessage(window);
+    }
+
+    private static bool PostHistoryMessage(nint window) =>
+        ShowHistoryMessage != 0 && NativeMethods.PostMessage(window, ShowHistoryMessage, 0, 0);
 
     /// <summary>A janela de configurações já está aberta: traz ela para frente em vez de abrir outra.</summary>
     private static void BringExistingSettingsToFront()

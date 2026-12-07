@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using InfoTech.Native;
 using InfoTech.Alerts;
+using InfoTech.History;
 using InfoTech.Settings;
 using InfoTech.SettingsWindow;
 using InfoTech.Ui;
@@ -64,6 +65,7 @@ internal sealed class TrayController : IDisposable
         _menu.Items.Add(_topMostItem);
         _menu.Items.Add(_profilesItem);
         _menu.Items.Add(new ToolStripSeparator());
+        _menu.Items.Add(CreateItem("Histórico recente", FluentIcons.Chart, ShowHistorySummary));
         _menu.Items.Add(CreateItem("Configurações", FluentIcons.Settings, OpenSettings));
         _menu.Items.Add(CreateItem("Verificar atualizações…", FluentIcons.Update, CheckForUpdates));
 
@@ -94,6 +96,7 @@ internal sealed class TrayController : IDisposable
 
         _overlay.ContextMenuStrip = _menu;
         _overlay.SetTemperatureAlertSink(ShowTemperatureAlert);
+        _overlay.SetHistoryDialogRequestSink(ShowHistorySummary);
         _overlay.VisibleChanged += OnOverlayVisibleChanged;
     }
 
@@ -104,6 +107,7 @@ internal sealed class TrayController : IDisposable
         _icon.MouseClick -= OnIconMouseClick;
         _icon.MouseDown -= OnIconMouseDown;
         _overlay.SetTemperatureAlertSink(null);
+        _overlay.SetHistoryDialogRequestSink(null);
         _overlay.VisibleChanged -= OnOverlayVisibleChanged;
         _icon.Visible = false;
         _icon.Dispose();
@@ -197,6 +201,21 @@ internal sealed class TrayController : IDisposable
         else
         {
             _overlay.ShowWidget();
+        }
+    }
+
+    /// <summary>Abre um resumo temporário das amostras mantidas somente no processo do widget.</summary>
+    private void ShowHistorySummary()
+    {
+        _menu.Close(ToolStripDropDownCloseReason.ItemClicked);
+        _overlay.SetTemporaryDialogOpen(true);
+        try
+        {
+            HistorySummaryDialog.Show(_overlay);
+        }
+        finally
+        {
+            _overlay.SetTemporaryDialogOpen(false);
         }
     }
 
