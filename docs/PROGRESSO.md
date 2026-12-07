@@ -4,8 +4,8 @@ Memória compartilhada entre Claude, Codex e o usuário. **Todo agente deve ler 
 
 ## Estado atual
 
-- Fase atual: **Fase 15 — Modo foco e economia**.
-- Última fase concluída: **Fase 14 — Atalhos rápidos de aparência**
+- Fase atual: **Fase 16 — Fixação inteligente de posição**.
+- Última fase concluída: **Fase 15 — Modo foco e economia**
 - Branch principal: `main`
 
 ## Em andamento
@@ -14,7 +14,7 @@ Liste aqui o que cada agente está fazendo agora, para evitar que dois mexam nos
 
 | Agente | Branch | Tarefa | Arquivos que está editando |
 |---|---|---|---|
-| Codex | `codex/foco-economia` | Modo foco para tela cheia e modo economia | `OverlayForm`, `Native`, `Settings`, Comportamento e testes |
+| Codex | `codex/fixacao-inteligente` | Fixação inteligente de posição | `OverlayForm`, `Settings`, Comportamento e testes |
 
 ## Próximos passos
 
@@ -76,6 +76,8 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 ## Registro de trabalho
 
 Formato: `data — agente — o que mudou — o que falta`. Entradas mais recentes no topo.
+
+- 07/12/2026 — Codex — Fase 16 implementada na branch `codex/fixacao-inteligente`: Comportamento ganhou a opção opt-in **Fixação inteligente de posição**. Ao soltar o widget perto de um dos quatro cantos, ele encaixa com margem constante; a posição continua sendo salva em pixels para compatibilidade e também registra monitor, proporção e âncora. Ao Windows avisar mudança de tela, monitor ou resolução, o widget restaura o mesmo canto ou a mesma posição proporcional; se o monitor não existir mais, usa o principal. Não há polling, processo, dependência ou leitura de sensor adicional. Incluídos testes unitários dos cálculos de proporção e encaixe. Build Release do app e dos testes: 0 avisos, 0 erros. Falta validação manual com redimensionamento, segundo monitor e medição de memória privada do widget.
 
 - 07/12/2026 — Codex — Fase 15 implementada na branch `codex/foco-economia`: Comportamento ganhou os modos foco e economia, ambos opt-in. Foco usa os eventos nativos de primeiro plano e de mudança de geometria da janela ativa para ocultar o widget ao trocar de aplicativo, maximizar ou entrar em tela cheia/F11, restaurando-o ao sair. Economia reage a eventos de energia e à visibilidade: na bateria aplica no mínimo 3 s; oculto continua com sensores inteiramente pausados conforme a regra de desempenho. Não há polling, processo ou dependência. Incluídos testes unitários da política de intervalo econômico. Build Release do app e dos testes: 0 avisos, 0 erros. Falta validação manual com aplicativo em tela cheia, bateria/energia e medição de memória privada do widget.
 

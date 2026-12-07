@@ -25,8 +25,6 @@ internal sealed class OverlayForm : Form
     // Único o bastante para não confundir com outra janela (ex.: uma pasta do Explorer chamada "infotech").
     public const string WindowTitle = "InfoTech — widget";
 
-    private const int EdgeMargin = 16;
-
     // Depois de gravar o próprio settings.json, adia a recarga para juntar os avisos do watcher.
     // Adiar, em vez de ignorar, garante que uma gravação da janela de configurações nesse intervalo não se perca.
     private const int OwnWriteGraceMs = 1500;
@@ -91,6 +89,7 @@ internal sealed class OverlayForm : Form
         _watcher = new SettingsWatcher(this);
         _watcher.SettingsChanged += ReloadSettings;
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
     }
 
     /// <summary>Travar posição: impede arrastar o widget; ele continua respondendo ao botão direito.</summary>
@@ -185,6 +184,7 @@ internal sealed class OverlayForm : Form
 
         _settings.WindowX = currentLocation.X;
         _settings.WindowY = currentLocation.Y;
+        CaptureCurrentPosition(snapToCorner: false);
         ApplyRendererSettings();
         ApplyWindowStyle();
         ConfigureSensors();
@@ -369,6 +369,7 @@ internal sealed class OverlayForm : Form
     {
         base.OnDpiChanged(e);
         ApplyRendererSettings();
+        RestoreSmartPositionAfterDisplayChange();
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
@@ -420,6 +421,7 @@ internal sealed class OverlayForm : Form
             _history.Clear();
             _globalShortcut.Dispose();
             SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+            SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         }
 
         RemoveForegroundHook();
@@ -449,6 +451,8 @@ internal sealed class OverlayForm : Form
         }
 
         bool profileChanged = !string.Equals(loaded.ActiveDisplayProfile, _settings.ActiveDisplayProfile, StringComparison.Ordinal);
+        bool smartPositioningChanged = loaded.SmartPositioningEnabled != _settings.SmartPositioningEnabled;
+        bool positionContextChanged = false;
         // A posição pertence ao widget, exceto quando a troca de perfil pediu explicitamente a
         // posição armazenada no novo perfil.
         if (!profileChanged)
@@ -457,6 +461,10 @@ internal sealed class OverlayForm : Form
             loaded.WindowY = Top;
         }
         _settings = loaded;
+        if (!profileChanged)
+        {
+            positionContextChanged = CaptureCurrentPosition(snapToCorner: false);
+        }
         ConfigureGlobalShortcut();
         _history.ConfigureInterval(_settings.UpdateIntervalMs);
 
@@ -469,6 +477,11 @@ internal sealed class OverlayForm : Form
         ApplyRendererSettings();
         if (profileChanged)
         {
+            Location = ResolveStartLocation();
+        }
+        else if (smartPositioningChanged && _settings.SmartPositioningEnabled)
+        {
+            // Ao ativar o recurso, corrige uma posição antiga que pudesse estar encostada ou fora da borda.
             Location = ResolveStartLocation();
         }
         ApplyWindowStyle();
@@ -486,6 +499,11 @@ internal sealed class OverlayForm : Form
         {
             _hiddenForFocusMode = false;
             Visible = true;
+        }
+
+        if (positionContextChanged)
+        {
+            SaveSettings();
         }
     }
 
@@ -588,6 +606,19 @@ internal sealed class OverlayForm : Form
 
     private Point ResolveStartLocation()
     {
+        if (_settings.SmartPositioningEnabled
+            && _settings.PositionRelativeX is double relativeX
+            && _settings.PositionRelativeY is double relativeY)
+        {
+            Screen target = FindSavedPositionScreen();
+            if (WidgetPositioning.IsValidAnchor(_settings.PositionAnchor))
+            {
+                return WidgetPositioning.GetCornerLocation(target.Bounds, Size, _settings.PositionAnchor!);
+            }
+
+            return WidgetPositioning.GetRelativeLocation(target.Bounds, Size, relativeX, relativeY);
+        }
+
         // RF-04: só usa a posição salva se ela ainda estiver em algum monitor conectado.
         // Usa a área total (Bounds), não a WorkingArea: o widget pode ficar sobre a barra de tarefas.
         if (_settings.WindowX is int savedX && _settings.WindowY is int savedY)
@@ -603,19 +634,118 @@ internal sealed class OverlayForm : Form
         }
 
         Rectangle area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720);
-        return new Point(area.Right - Width - EdgeMargin, area.Top + EdgeMargin);
+        return WidgetPositioning.GetDefaultLocation(area, Size);
     }
 
     private void SavePosition()
     {
-        if (_settings.WindowX == Left && _settings.WindowY == Top)
+        if (!CaptureCurrentPosition(snapToCorner: true))
         {
             return;
         }
 
-        _settings.WindowX = Left;
-        _settings.WindowY = Top;
         SaveSettings();
+    }
+
+    /// <summary>Registra posição absoluta para compatibilidade e contexto relativo para o modo inteligente.</summary>
+    private bool CaptureCurrentPosition(bool snapToCorner)
+    {
+        Point location = Location;
+        Screen screen = Screen.FromPoint(new Point(location.X + Width / 2, location.Y + Height / 2));
+        string? anchor = null;
+        if (_settings.SmartPositioningEnabled)
+        {
+            Point clamped = WidgetPositioning.ClampToVisibleArea(screen.Bounds, Size, location);
+            if (snapToCorner && clamped != location)
+            {
+                Location = clamped;
+                location = clamped;
+            }
+
+            if (WidgetPositioning.TrySnapToCorner(screen.Bounds, Size, location, out Point snapped, out string? snappedAnchor))
+            {
+                if (snapToCorner && snapped != location)
+                {
+                    Location = snapped;
+                    location = snapped;
+                }
+
+                // Fora do término de um arraste, só preserva uma âncora que já está exatamente aplicada;
+                // não transforma uma posição livre apenas próxima ao canto em encaixe posterior.
+                if (snapToCorner || location == snapped)
+                {
+                    anchor = snappedAnchor;
+                }
+            }
+        }
+
+        (double relativeX, double relativeY) = WidgetPositioning.GetRelativePosition(screen.Bounds, Size, location);
+        bool changed = _settings.WindowX != location.X
+            || _settings.WindowY != location.Y
+            || !string.Equals(_settings.PositionMonitorDeviceName, screen.DeviceName, StringComparison.Ordinal)
+            || _settings.PositionRelativeX != relativeX
+            || _settings.PositionRelativeY != relativeY
+            || !string.Equals(_settings.PositionAnchor, anchor, StringComparison.Ordinal);
+
+        _settings.WindowX = location.X;
+        _settings.WindowY = location.Y;
+        _settings.PositionMonitorDeviceName = screen.DeviceName;
+        _settings.PositionRelativeX = relativeX;
+        _settings.PositionRelativeY = relativeY;
+        _settings.PositionAnchor = anchor;
+        return changed;
+    }
+
+    private Screen FindSavedPositionScreen()
+    {
+        if (!string.IsNullOrEmpty(_settings.PositionMonitorDeviceName))
+        {
+            foreach (Screen screen in Screen.AllScreens)
+            {
+                if (string.Equals(screen.DeviceName, _settings.PositionMonitorDeviceName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return screen;
+                }
+            }
+        }
+
+        return Screen.PrimaryScreen ?? Screen.AllScreens[0];
+    }
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e)
+    {
+        if (!_settings.SmartPositioningEnabled || IsDisposed || !IsHandleCreated)
+        {
+            return;
+        }
+
+        try
+        {
+            BeginInvoke((Action)RestoreSmartPositionAfterDisplayChange);
+        }
+        catch (InvalidOperationException)
+        {
+            // O processo encerrou entre o aviso nativo e o despacho para a UI.
+        }
+    }
+
+    private void RestoreSmartPositionAfterDisplayChange()
+    {
+        if (!_settings.SmartPositioningEnabled || IsDisposed)
+        {
+            return;
+        }
+
+        Point restored = ResolveStartLocation();
+        if (Location != restored)
+        {
+            Location = restored;
+        }
+
+        if (CaptureCurrentPosition(snapToCorner: false))
+        {
+            SaveSettings();
+        }
     }
 
     private void SaveSettings()
