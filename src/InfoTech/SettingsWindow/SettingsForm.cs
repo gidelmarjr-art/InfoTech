@@ -51,6 +51,7 @@ internal sealed class SettingsForm : Form
         ClientSize = new Size(960, 735);
         MinimumSize = new Size(720, 460);
         StartPosition = FormStartPosition.CenterScreen;
+        KeyPreview = true;
         Font = SettingsTheme.Body;
         BackColor = SettingsTheme.Window;
         Icon = AppIcon.Load(new Size(32, 32));
@@ -69,6 +70,7 @@ internal sealed class SettingsForm : Form
             WrapContents = false,
             Padding = new Padding(14, 12, 14, 8),
             BackColor = SettingsTheme.Window,
+            TabStop = false,
         };
 
         nav.Controls.Add(new Label
@@ -80,6 +82,7 @@ internal sealed class SettingsForm : Form
             Size = new Size(260, 36),
             TextAlign = ContentAlignment.MiddleLeft,
             Margin = new Padding(4, 0, 0, 8),
+            TabStop = false,
         });
 
         _navItems = new NavItem[Sections.Length];
@@ -88,6 +91,8 @@ internal sealed class SettingsForm : Form
             int index = i;
             var item = new NavItem(Sections[i].Glyph, Sections[i].Name);
             item.Click += (_, _) => Navigate(index);
+            item.NavigationRequested += OnNavigationRequested;
+            item.TabIndex = i;
             _navItems[i] = item;
             nav.Controls.Add(item);
         }
@@ -186,6 +191,13 @@ internal sealed class SettingsForm : Form
         _content.Controls.Clear();
         _content.Controls.Add(page);
         _content.ResumeLayout();
+    }
+
+    private void OnNavigationRequested(object? sender, NavigationRequestedEventArgs e)
+    {
+        int next = (_current + e.Direction + Sections.Length) % Sections.Length;
+        Navigate(next);
+        _navItems[next].Focus();
     }
 
     /// <summary>Converte o nome da seção vindo da linha de comando (ex.: "--settings metricas").</summary>

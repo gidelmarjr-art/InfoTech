@@ -24,6 +24,8 @@ internal sealed class ToggleSwitch : Control
         Cursor = Cursors.Hand;
         TabStop = true;
         Font = SettingsTheme.Body;
+        AccessibleRole = AccessibleRole.CheckButton;
+        UpdateAccessibleDescription();
     }
 
     public event EventHandler? CheckedChanged;
@@ -40,6 +42,7 @@ internal sealed class ToggleSwitch : Control
             }
 
             _checked = value;
+            UpdateAccessibleDescription();
             Invalidate();
             CheckedChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -55,10 +58,11 @@ internal sealed class ToggleSwitch : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.KeyCode == Keys.Space)
+        if (e.KeyCode is Keys.Enter or Keys.Space)
         {
             Checked = !Checked;
             e.Handled = true;
+            e.SuppressKeyPress = true;
         }
     }
 
@@ -131,5 +135,12 @@ internal sealed class ToggleSwitch : Control
         int width = text.Width + gap + trackWidth + LogicalToDeviceUnits(2);
         int height = Math.Max(LogicalToDeviceUnits(28), text.Height + LogicalToDeviceUnits(8));
         return new Size(width, height);
+    }
+
+    private void UpdateAccessibleDescription()
+    {
+        AccessibleDescription = _checked
+            ? "Ativado. Pressione Espaço para desativar."
+            : "Desativado. Pressione Espaço para ativar.";
     }
 }

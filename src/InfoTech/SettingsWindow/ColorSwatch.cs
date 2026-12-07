@@ -17,12 +17,13 @@ internal sealed class ColorSwatch : Control
     {
         SetStyle(
             ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
-            | ControlStyles.SupportsTransparentBackColor,
+            | ControlStyles.SupportsTransparentBackColor | ControlStyles.Selectable,
             true);
         SwatchColor = color;
         _isCustom = isCustom;
         AccessibleName = name;
-        AccessibleDescription = "Escolher cor de destaque " + name;
+        AccessibleRole = AccessibleRole.RadioButton;
+        UpdateAccessibleDescription();
         // Área de toque um pouco maior, mantendo os seletores compactos na mesma linha.
         Size = new Size(32, 32);
         Margin = new Padding(0, 0, 2, 0);
@@ -40,6 +41,7 @@ internal sealed class ColorSwatch : Control
         set
         {
             _selected = value;
+            UpdateAccessibleDescription();
             Invalidate();
         }
     }
@@ -67,6 +69,13 @@ internal sealed class ColorSwatch : Control
             int r = LogicalToDeviceUnits(1);
             g.DrawEllipse(ring, r, r, Width - (r * 2) - 1, Height - (r * 2) - 1);
 
+        }
+
+        if (Focused && ShowFocusCues)
+        {
+            using var focus = new Pen(SettingsTheme.Text, LogicalToDeviceUnits(1)) { DashStyle = DashStyle.Dot };
+            int focusInset = LogicalToDeviceUnits(1);
+            g.DrawEllipse(focus, focusInset, focusInset, Width - (focusInset * 2) - 1, Height - (focusInset * 2) - 1);
         }
 
         if (_isCustom)
@@ -104,6 +113,33 @@ internal sealed class ColorSwatch : Control
         {
             OnClick(EventArgs.Empty);
             e.Handled = true;
+            e.SuppressKeyPress = true;
         }
+    }
+
+    protected override void OnClick(EventArgs e)
+    {
+        Focus();
+        base.OnClick(e);
+    }
+
+    protected override void OnGotFocus(EventArgs e)
+    {
+        base.OnGotFocus(e);
+        Invalidate();
+    }
+
+    protected override void OnLostFocus(EventArgs e)
+    {
+        base.OnLostFocus(e);
+        Invalidate();
+    }
+
+    private void UpdateAccessibleDescription()
+    {
+        string name = AccessibleName ?? "cor de destaque";
+        AccessibleDescription = _selected
+            ? $"Cor de destaque {name}, selecionada"
+            : $"Escolher cor de destaque {name}";
     }
 }

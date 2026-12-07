@@ -50,6 +50,7 @@ O projeto é de **uso pessoal e de portfólio** do autor.
 | RF-19 | Perfis de exibição **Padrão**, **Completo**, **Compacto** e um único **Personalizado** salvam métricas, layout, opacidade e posição; podem ser alternados em Início e pela bandeja. Alterar métricas ou aparência de um preset ativa Personalizado sem mudar o preset. |
 | RF-20 | Ao desligar todas as métricas, o widget é ocultado automaticamente e os leitores opcionais são liberados. Ativar qualquer métrica o exibe novamente; “Mostrar widget” restaura o último perfil que continha métricas. |
 | RF-21 | Com notificações de temperatura ativadas, o Windows avisa quando CPU ou GPU cruzar o limite configurado. O alerta usa a leitura existente, não cria polling adicional e só volta a disparar após a temperatura sair da faixa crítica. |
+| RF-22 | A janela de Configurações permite navegação integral por teclado, expõe nomes e descrições aos leitores de tela, mostra foco visível e comunica seleção, alertas e estados também por texto ou ícone. |
 
 ## 4. Requisitos não funcionais
 
@@ -88,6 +89,7 @@ Os valores abaixo são **metas de projeto**, a serem medidas (seção 14), não 
 | D-14 | **Atualizações por consulta iniciada pelo usuário ao GitHub Releases**: a bandeja e a seção Sobre consultam a última Release após clique; a janela de Configurações faz uma única consulta ao ser aberta pelo usuário e sinaliza o resultado em Início. Quando a Release disponibiliza `Setup.exe` e seu SHA-256, o usuário pode confirmar o download, que é validado antes de abrir o instalador | Mantém a atualização sob controle do usuário, sem polling, telemetria ou custo residente: o widget nunca consulta a rede e o processo temporário de Configurações encerra ao fechar | Consultar periodicamente em segundo plano; instalar sem confirmação; autoatualizador residente |
 | D-15 | **Perfis de exibição com Personalizado único**: Padrão, Completo e Compacto são presets imutáveis de apresentação (métricas, layout, opacidade e posição). Ao editar Métricas ou Aparência, o estado atual é salvo em Personalizado e esse passa a ser o perfil ativo. Padrão mostra consumos de CPU, GPU e RAM sem temperaturas; Completo inclui temperaturas; Compacto limita-se a CPU e RAM, sem sensores adicionais, com opacidade total. Sem métrica ativa, o widget se oculta e “Mostrar widget” restaura o último perfil visível | Troca rápida, mantém todos os controles disponíveis, evita estados ambíguos e não adiciona timers ou dependências; selecionar Completo é uma ação explícita e pode carregar a LHM sob demanda | Perfis livres com criação/exclusão nesta fase; incluir inicialização, alertas ou tema da janela no perfil |
 | D-16 | **Notificações de temperatura opt-in pela bandeja do Windows**: o alerta é avaliado quando o `SensorSnapshot` existente chega à interface; o mesmo sensor só pode alertar de novo depois de esfriar 2 °C abaixo do limite | Não adiciona timer, thread, consulta ou dependência; evita spam quando a temperatura oscila no limite | Polling exclusivo para alertas; notificação a cada leitura; serviço residente separado |
+| D-17 | **Acessibilidade com controles nativos e foco desenhado nos componentes próprios**: a ordem de Tab segue a navegação lateral e os controles da página; cartões acionáveis, paleta, interruptores e botões de ícone expõem semântica e foco pelo teclado | Mantém a interface leve, sem biblioteca externa, e beneficia teclado e leitores de tela sem alterar o processo residente do widget | Camada de UI de terceiros; atalhos exclusivos do mouse; comunicar estado apenas por cor |
 
 > Pontos que **precisam ser validados na prática** antes de dar como certos: (a) se `GetSystemTimes` fica próximo o suficiente do número do Gerenciador de Tarefas, que usa outro cálculo; (b) quais sensores de GPU a LHM entrega no notebook do usuário (principalmente GPU integrada); (c) se o uso de GPU pelos contadores "GPU Engine" do Windows é leve o bastante para dispensar a LHM quando só o GPU % estiver ligado (decisão D-03 depende disso); (d) ~~o resultado do teste de runtime da D-09~~ (feito em 28/11/2026: .NET 10).
 
@@ -282,6 +284,12 @@ Cada fase só termina quando todos os critérios de aceite forem atendidos.
 - Toggle em Comportamento para avisos nativos do Windows quando CPU ou GPU cruzar o limite já configurado.
 - Reaproveitar o snapshot de sensores, agrupar CPU/GPU em um único aviso quando necessário e aplicar histerese de 2 °C antes de um novo alerta.
 - Aceite: sem timer, thread, polling ou dependência adicional; desativado por padrão em instalações atualizadas; cada sensor alerta uma vez por entrada na faixa crítica.
+
+**Fase 10 — Acessibilidade da janela de Configurações**
+- Ordem de tabulação lógica entre a navegação lateral e os controles de cada página; setas alternam a seção quando o foco está no menu lateral.
+- Foco visível em cartões acionáveis, botões de ícone, interruptores, paleta e navegação; Enter/Espaço ativam os controles próprios.
+- `AccessibleName`, `AccessibleDescription` e papéis adequados para os controles próprios e suas ações; Esc cancela/fecha os diálogos de atualização.
+- Aceite: estados ativos, seleção de cor e avisos são compreensíveis sem depender apenas de cor; sem dependência adicional ou alteração no processo do widget.
 
 **Ideias futuras (fora do escopo atual)**
 - Mini gráfico (sparkline), disco e rede, perfis por monitor.

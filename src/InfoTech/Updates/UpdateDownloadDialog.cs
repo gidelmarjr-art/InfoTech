@@ -67,12 +67,15 @@ internal sealed class UpdateDownloadDialog : Form
             Cursor = Cursors.Hand,
         };
         _cancel.FlatAppearance.BorderColor = SettingsTheme.CardBorder;
+        _cancel.AccessibleName = "Cancelar download";
+        _cancel.AccessibleDescription = "Cancela o download da atualização. Pressione Esc para cancelar.";
         _cancel.Click += (_, _) => CancelOrClose();
 
         Controls.Add(title);
         Controls.Add(_status);
         Controls.Add(_progress);
         Controls.Add(_cancel);
+        CancelButton = _cancel;
         Shown += async (_, _) => await DownloadAsync();
         FormClosed += (_, _) => _cancellation.Dispose();
     }

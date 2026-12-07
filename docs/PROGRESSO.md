@@ -4,8 +4,8 @@ Memória compartilhada entre Claude, Codex e o usuário. **Todo agente deve ler 
 
 ## Estado atual
 
-- Fase atual: **Fase 6 — Empacotamento**. Fases 1 a 5 concluídas (runtime definido: .NET 10; temperatura da CPU funcionando com PawnIO + administrador).
-- Última fase concluída: **Fase 5 — Polimento visual**
+- Fase atual: **Fase 10 — Acessibilidade da janela de Configurações**.
+- Última fase concluída: **Fase 9 — Notificações de temperatura**
 - Branch principal: `main`
 
 ## Em andamento
@@ -76,6 +76,8 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 ## Registro de trabalho
 
 Formato: `data — agente — o que mudou — o que falta`. Entradas mais recentes no topo.
+
+- 07/12/2026 — Codex — Iniciada a Fase 10: a janela de Configurações recebe navegação lateral por teclado, foco visível e ativação por Enter/Espaço nos controles próprios. Cartões acionáveis, interruptores, botões de ícone e paleta passam a ter nomes, descrições e papéis acessíveis; os cartões propagam contexto às ações nativas internas. Estados de seleção, ativação e aviso também são expostos em texto/ícone, não só por cor. Os diálogos de atualização passam a aceitar Esc para cancelar/fechar. Builds Release do app e dos testes: 0 avisos, 0 erros. Falta validação manual de teclado/leitor de tela e a medição de memória privada do widget.
 
 - 06/12/2026 — Codex — Iniciada a Fase 9: adicionadas notificações nativas de temperatura, opt-in em Configurações → Comportamento. O monitor é avaliado junto de cada `SensorSnapshot` já produzido; não há novo timer, polling, thread ou dependência. Ao CPU ou GPU cruzar o limite configurado, a bandeja mostra um único alerta (agrupa ambos se cruzarem na mesma leitura); cada sensor só pode alertar novamente após esfriar 2 °C abaixo do limite. A opção vem desligada por padrão para não surpreender instalações atualizadas e exige que a métrica de temperatura correspondente esteja ligada. Incluídos testes unitários para opção desativada, cruzamento, histerese e alerta combinado. Build Release do app e dos testes: 0 avisos, 0 erros. Falta validar manualmente a notificação real do Windows e medir a memória privada do widget.
 

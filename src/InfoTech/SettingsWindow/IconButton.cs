@@ -21,6 +21,9 @@ internal sealed class IconButton : Control
         BackColor = Color.Transparent;
         Cursor = Cursors.Hand;
         AccessibleName = tooltip;
+        AccessibleDescription = tooltip + ". Pressione Enter ou Espaço para ativar.";
+        AccessibleRole = AccessibleRole.PushButton;
+        TabStop = true;
         Margin = new Padding(0, 0, 4, 0);
     }
 
@@ -44,6 +47,35 @@ internal sealed class IconButton : Control
         Invalidate();
     }
 
+    protected override void OnKeyDown(System.Windows.Forms.KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.KeyCode is Keys.Enter or Keys.Space)
+        {
+            OnClick(System.EventArgs.Empty);
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+        }
+    }
+
+    protected override void OnClick(System.EventArgs e)
+    {
+        Focus();
+        base.OnClick(e);
+    }
+
+    protected override void OnGotFocus(System.EventArgs e)
+    {
+        base.OnGotFocus(e);
+        Invalidate();
+    }
+
+    protected override void OnLostFocus(System.EventArgs e)
+    {
+        base.OnLostFocus(e);
+        Invalidate();
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         if (_hover && Enabled)
@@ -62,5 +94,10 @@ internal sealed class IconButton : Control
             ClientRectangle,
             Enabled ? SettingsTheme.Text : SettingsTheme.DisabledText,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+
+        if (Focused && ShowFocusCues)
+        {
+            ControlPaint.DrawFocusRectangle(e.Graphics, ClientRectangle, SettingsTheme.Text, SettingsTheme.Card);
+        }
     }
 }
