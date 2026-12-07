@@ -34,6 +34,8 @@ internal sealed class BehaviorPage : SettingsPage
 
         AddCard(FluentIcons.Mouse, "Ignorar o mouse", "Visível, mas o clique atravessa (menu só pela bandeja)",
             CreateToggle(s.IsClickThrough, on => s.ClickThrough = on));
+        AddCard(FluentIcons.Focus, "Modo foco para tela cheia", "Oculta o widget ao entrar em tela cheia e restaura ao sair.",
+            CreateToggle(s.FocusModeEnabled, on => s.FocusModeEnabled = on));
 
         AddSection("Inicialização");
         _startupToggle = CreateToggle(s.StartWithWindows, OnStartupChanged);
@@ -48,6 +50,8 @@ internal sealed class BehaviorPage : SettingsPage
         AddCard(FluentIcons.Clock, "Intervalo de atualização", "Intervalos maiores gastam ainda menos processador",
             CreateCombo(["1 segundo", "2 segundos", "3 segundos", "5 segundos"], intervalIndex < 0 ? 0 : intervalIndex,
                 i => s.UpdateIntervalMs = Intervals[i], width: 160));
+        AddCard(FluentIcons.Opacity, "Modo economia", "Usa pelo menos 3 segundos na bateria; oculto, o widget continua sem leituras.",
+            CreateToggle(s.EconomyModeEnabled, on => s.EconomyModeEnabled = on));
 
         AddCard(FluentIcons.Thermometer, "Unidade de temperatura", null,
             CreateCombo(["Celsius (°C)", "Fahrenheit (°F)"], s.TemperatureUnit == "F" ? 1 : 0,

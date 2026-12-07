@@ -4,8 +4,8 @@ Memória compartilhada entre Claude, Codex e o usuário. **Todo agente deve ler 
 
 ## Estado atual
 
-- Fase atual: **Fase 14 — Atalhos rápidos de aparência**.
-- Última fase concluída: **Fase 13 — Atalho global configurável**
+- Fase atual: **Fase 15 — Modo foco e economia**.
+- Última fase concluída: **Fase 14 — Atalhos rápidos de aparência**
 - Branch principal: `main`
 
 ## Em andamento
@@ -14,7 +14,7 @@ Liste aqui o que cada agente está fazendo agora, para evitar que dois mexam nos
 
 | Agente | Branch | Tarefa | Arquivos que está editando |
 |---|---|---|---|
-| Codex | `codex/atalhos-aparencia` | Atalhos rápidos de aparência | `OverlayForm`, `TrayController` e documentação |
+| Codex | `codex/foco-economia` | Modo foco para tela cheia e modo economia | `OverlayForm`, `Native`, `Settings`, Comportamento e testes |
 
 ## Próximos passos
 
@@ -76,6 +76,8 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 ## Registro de trabalho
 
 Formato: `data — agente — o que mudou — o que falta`. Entradas mais recentes no topo.
+
+- 07/12/2026 — Codex — Fase 15 implementada na branch `codex/foco-economia`: Comportamento ganhou os modos foco e economia, ambos opt-in. Foco usa os eventos nativos de primeiro plano e de mudança de geometria da janela ativa para ocultar o widget ao trocar de aplicativo, maximizar ou entrar em tela cheia/F11, restaurando-o ao sair. Economia reage a eventos de energia e à visibilidade: na bateria aplica no mínimo 3 s; oculto continua com sensores inteiramente pausados conforme a regra de desempenho. Não há polling, processo ou dependência. Incluídos testes unitários da política de intervalo econômico. Build Release do app e dos testes: 0 avisos, 0 erros. Falta validação manual com aplicativo em tela cheia, bateria/energia e medição de memória privada do widget.
 
 - 07/12/2026 — Codex — Fase 14 implementada na branch `codex/atalhos-aparencia`: o menu compartilhado do widget e da bandeja ganhou o submenu **Aparência rápida**, com tema (sistema/escuro/claro), opacidade (100/85/70%) e layout (horizontal/vertical). Cada escolha atualiza o renderizador imediatamente, preserva o ponto atual do widget, ativa Personalizado conforme o fluxo de perfis e grava pelo settings.json já observado pelo processo temporário de Configurações. Build Release do app e dos testes: 0 avisos, 0 erros. Falta validação manual pelos dois pontos de abertura e medição de memória privada do widget.
 
