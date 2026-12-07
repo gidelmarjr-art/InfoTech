@@ -16,7 +16,7 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Product>InfoTech</Product>
     <Description>Widget flutuante e leve de desempenho (CPU, RAM e GPU) para Windows 11.</Description>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <!-- SÃ³ gera recursos satÃ©lite em inglÃªs: menos arquivos na saÃ­da. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- NecessÃ¡rio sÃ³ em Sensors/GpuUsageReader.cs: lÃª os nomes das instÃ¢ncias do PDH direto do buffer
