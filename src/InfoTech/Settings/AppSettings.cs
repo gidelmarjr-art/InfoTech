@@ -107,7 +107,11 @@ internal sealed class AppSettings
         FontScale = source.FontScale;
         Metrics = CloneMetrics(source.Metrics);
         TemperatureUnit = source.TemperatureUnit;
-        Alerts = new AlertSettings { TempWarnC = source.Alerts.TempWarnC };
+        Alerts = new AlertSettings
+        {
+            TempWarnC = source.Alerts.TempWarnC,
+            TemperatureNotificationsEnabled = source.Alerts.TemperatureNotificationsEnabled,
+        };
         StartWithWindows = source.StartWithWindows;
         StartElevated = source.StartElevated;
         AlwaysOnTop = source.AlwaysOnTop;

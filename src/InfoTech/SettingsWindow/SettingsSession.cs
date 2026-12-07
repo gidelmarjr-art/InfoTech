@@ -193,6 +193,11 @@ internal sealed class SettingsSession : IDisposable
         }
 
         if (edited.Alerts.TempWarnC != baseline.Alerts.TempWarnC) destination.Alerts.TempWarnC = edited.Alerts.TempWarnC;
+        if (edited.Alerts.TemperatureNotificationsEnabled != baseline.Alerts.TemperatureNotificationsEnabled)
+        {
+            destination.Alerts.TemperatureNotificationsEnabled = edited.Alerts.TemperatureNotificationsEnabled;
+        }
+
         if (edited.StartWithWindows != baseline.StartWithWindows) destination.StartWithWindows = edited.StartWithWindows;
         if (edited.StartElevated != baseline.StartElevated) destination.StartElevated = edited.StartElevated;
         if (edited.AlwaysOnTop != baseline.AlwaysOnTop) destination.AlwaysOnTop = edited.AlwaysOnTop;

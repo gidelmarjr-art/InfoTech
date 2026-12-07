@@ -54,6 +54,14 @@ internal sealed class BehaviorPage : SettingsPage
 
         AddCard(FluentIcons.Warning, "Alerta de temperatura", "Temperaturas a partir deste valor ficam em vermelho",
             CreateWarnThreshold(s));
+
+        AddSection("Notificações");
+        AddCard(
+            FluentIcons.Warning,
+            "Notificações de temperatura",
+            "Avisa pelo Windows quando CPU ou GPU atingir o limite. Requer a métrica de temperatura ligada.",
+            CreateToggle(s.Alerts.TemperatureNotificationsEnabled, on => s.Alerts.TemperatureNotificationsEnabled = on));
+
     }
 
     private void OnStartupChanged(bool on)
