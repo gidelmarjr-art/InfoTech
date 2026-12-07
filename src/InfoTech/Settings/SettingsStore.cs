@@ -107,4 +107,64 @@ internal static class SettingsStore
             return false;
         }
     }
+
+    /// <summary>Exporta uma cópia versionada das preferências para um JSON escolhido manualmente.</summary>
+    public static bool TryExport(string path, AppSettings settings)
+    {
+        string tempPath = path + ".tmp";
+
+        try
+        {
+            using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                var file = new SettingsTransferFile { Settings = settings.Clone() };
+                JsonSerializer.Serialize(stream, file, AppSettingsJsonContext.Default.SettingsTransferFile);
+            }
+
+            File.Move(tempPath, path, overwrite: true);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Lê e valida um backup sem alterar a configuração atual.</summary>
+    public static bool TryImport(string path, out AppSettings settings)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            SettingsTransferFile? file = JsonSerializer.Deserialize(stream, AppSettingsJsonContext.Default.SettingsTransferFile);
+            if (file is not { IsValid: true })
+            {
+                settings = new AppSettings();
+                return false;
+            }
+
+            settings = file.Settings!;
+            settings.Normalize();
+            return true;
+        }
+        catch (IOException)
+        {
+            settings = new AppSettings();
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            settings = new AppSettings();
+            return false;
+        }
+        catch (JsonException)
+        {
+            settings = new AppSettings();
+            return false;
+        }
+    }
 }

@@ -37,6 +37,7 @@ internal static class FluentIcons
     public const string Warning = "\uE7BA";
     public const string Startup = "\uE7B5";
     public const string Folder = "\uE838";
+    public const string Save = "\uE74E";
     public const string Gpu = "\uF211";
     public const string Update = "\uE895";
     public const string Keyboard = "\uE765";

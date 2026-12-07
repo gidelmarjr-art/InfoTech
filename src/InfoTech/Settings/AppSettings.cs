@@ -79,6 +79,12 @@ internal sealed class AppSettings
     public bool FocusModeEnabled { get; set; }
     public bool EconomyModeEnabled { get; set; }
 
+    /// <summary>
+    /// Identificador gravado somente após uma importação. Permite ao widget distinguir uma restauração
+    /// intencional de backup de uma atualização comum e reaplicar a posição do perfil importado.
+    /// </summary>
+    public string? ImportToken { get; set; }
+
     /// <summary>Nome do perfil visual aplicado no widget.</summary>
     public string ActiveDisplayProfile { get; set; } = "Padrão";
 
@@ -144,6 +150,7 @@ internal sealed class AppSettings
         GlobalShortcut = source.GlobalShortcut;
         FocusModeEnabled = source.FocusModeEnabled;
         EconomyModeEnabled = source.EconomyModeEnabled;
+        ImportToken = source.ImportToken;
         ActiveDisplayProfile = source.ActiveDisplayProfile;
         LastVisibleDisplayProfile = source.LastVisibleDisplayProfile;
         DisplayProfiles = CloneProfiles(source.DisplayProfiles);
