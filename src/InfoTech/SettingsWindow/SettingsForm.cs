@@ -19,7 +19,8 @@ internal sealed class SettingsForm : Form
     public const int MetricsSection = 1;
     public const int AppearanceSection = 2;
     public const int BehaviorSection = 3;
-    public const int AboutSection = 4;
+    public const int HistorySection = 4;
+    public const int AboutSection = 5;
 
     private static readonly (string Glyph, string Name)[] Sections =
     [
@@ -27,6 +28,7 @@ internal sealed class SettingsForm : Form
         (FluentIcons.Chart, "Métricas"),
         (FluentIcons.Color, "Aparência"),
         (FluentIcons.Settings, "Comportamento"),
+        (FluentIcons.Clock, "Histórico"),
         (FluentIcons.Info, "Sobre"),
     ];
 
@@ -206,6 +208,7 @@ internal sealed class SettingsForm : Form
         "metricas" or "métricas" or "metrics" => MetricsSection,
         "aparencia" or "aparência" or "appearance" => AppearanceSection,
         "comportamento" or "behavior" => BehaviorSection,
+        "historico" or "histórico" or "history" => HistorySection,
         "sobre" or "about" => AboutSection,
         _ => HomeSection,
     };
@@ -215,6 +218,7 @@ internal sealed class SettingsForm : Form
         MetricsSection => new MetricsPage(_session),
         AppearanceSection => new AppearancePage(_session),
         BehaviorSection => new BehaviorPage(_session),
+        HistorySection => new HistoryPage(_session),
         AboutSection => new AboutPage(_session),
         _ => new HomePage(_session, Navigate),
     };
