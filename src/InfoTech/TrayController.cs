@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 using InfoTech.Native;
+using InfoTech.Alerts;
 using InfoTech.Settings;
 using InfoTech.SettingsWindow;
 using InfoTech.Ui;
@@ -92,6 +93,7 @@ internal sealed class TrayController : IDisposable
         _icon.MouseDown += OnIconMouseDown;
 
         _overlay.ContextMenuStrip = _menu;
+        _overlay.SetTemperatureAlertSink(ShowTemperatureAlert);
         _overlay.VisibleChanged += OnOverlayVisibleChanged;
     }
 
@@ -101,6 +103,7 @@ internal sealed class TrayController : IDisposable
         _profilesItem.DropDownOpening -= OnProfilesDropDownOpening;
         _icon.MouseClick -= OnIconMouseClick;
         _icon.MouseDown -= OnIconMouseDown;
+        _overlay.SetTemperatureAlertSink(null);
         _overlay.VisibleChanged -= OnOverlayVisibleChanged;
         _icon.Visible = false;
         _icon.Dispose();
@@ -169,6 +172,20 @@ internal sealed class TrayController : IDisposable
         _icon.Text = _overlay.Visible
             ? "InfoTech"
             : "InfoTech (oculto, clique para mostrar)";
+    }
+
+    /// <summary>Mostra o alerta pelo ícone já existente, sem inicializar outro componente residente.</summary>
+    private void ShowTemperatureAlert(TemperatureAlert alert)
+    {
+        string message = $"{alert.Sensors} atingiu {alert.TemperatureCelsius:0} °C " +
+            $"(limite: {alert.ThresholdCelsius} °C).";
+
+        // Define os campos antes de exibir: isso também mantém o último aviso acessível para o Shell
+        // quando o Windows decide a duração conforme as opções de acessibilidade do usuário.
+        _icon.BalloonTipTitle = "Temperatura alta — InfoTech";
+        _icon.BalloonTipText = message;
+        _icon.BalloonTipIcon = ToolTipIcon.Warning;
+        _icon.ShowBalloonTip(10_000);
     }
 
     private void ToggleOverlay()

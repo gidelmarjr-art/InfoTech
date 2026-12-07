@@ -49,6 +49,7 @@ O projeto é de **uso pessoal e de portfólio** do autor.
 | RF-18 | A bandeja e a seção **Sobre** permitem verificar manualmente se existe uma nova Release do InfoTech. |
 | RF-19 | Perfis de exibição **Padrão**, **Completo**, **Compacto** e um único **Personalizado** salvam métricas, layout, opacidade e posição; podem ser alternados em Início e pela bandeja. Alterar métricas ou aparência de um preset ativa Personalizado sem mudar o preset. |
 | RF-20 | Ao desligar todas as métricas, o widget é ocultado automaticamente e os leitores opcionais são liberados. Ativar qualquer métrica o exibe novamente; “Mostrar widget” restaura o último perfil que continha métricas. |
+| RF-21 | Com notificações de temperatura ativadas, o Windows avisa quando CPU ou GPU cruzar o limite configurado. O alerta usa a leitura existente, não cria polling adicional e só volta a disparar após a temperatura sair da faixa crítica. |
 
 ## 4. Requisitos não funcionais
 
@@ -86,6 +87,7 @@ Os valores abaixo são **metas de projeto**, a serem medidas (seção 14), não 
 | D-13 | **Instalador (Inno Setup) oferece instalar o PawnIO**: caixinha marcada "Instalar o driver PawnIO"; se marcada, o instalador baixa o `PawnIO_setup.exe` do link oficial do autor e o executa (decidido pelo usuário em 29/11/2026) | O instalador assinado do PawnIO não tem licença de redistribuição ("All rights reserved"), então não é embutido; baixar na hora usa o arquivo oficial. A internet é usada só durante a instalação; o app continua sem rede (RNF-06) | Embutir o instalador do PawnIO; só abrir o site |
 | D-14 | **Atualizações por consulta iniciada pelo usuário ao GitHub Releases**: a bandeja e a seção Sobre consultam a última Release após clique; a janela de Configurações faz uma única consulta ao ser aberta pelo usuário e sinaliza o resultado em Início. Quando a Release disponibiliza `Setup.exe` e seu SHA-256, o usuário pode confirmar o download, que é validado antes de abrir o instalador | Mantém a atualização sob controle do usuário, sem polling, telemetria ou custo residente: o widget nunca consulta a rede e o processo temporário de Configurações encerra ao fechar | Consultar periodicamente em segundo plano; instalar sem confirmação; autoatualizador residente |
 | D-15 | **Perfis de exibição com Personalizado único**: Padrão, Completo e Compacto são presets imutáveis de apresentação (métricas, layout, opacidade e posição). Ao editar Métricas ou Aparência, o estado atual é salvo em Personalizado e esse passa a ser o perfil ativo. Padrão mostra consumos de CPU, GPU e RAM sem temperaturas; Completo inclui temperaturas; Compacto limita-se a CPU e RAM, sem sensores adicionais, com opacidade total. Sem métrica ativa, o widget se oculta e “Mostrar widget” restaura o último perfil visível | Troca rápida, mantém todos os controles disponíveis, evita estados ambíguos e não adiciona timers ou dependências; selecionar Completo é uma ação explícita e pode carregar a LHM sob demanda | Perfis livres com criação/exclusão nesta fase; incluir inicialização, alertas ou tema da janela no perfil |
+| D-16 | **Notificações de temperatura opt-in pela bandeja do Windows**: o alerta é avaliado quando o `SensorSnapshot` existente chega à interface; o mesmo sensor só pode alertar de novo depois de esfriar 2 °C abaixo do limite | Não adiciona timer, thread, consulta ou dependência; evita spam quando a temperatura oscila no limite | Polling exclusivo para alertas; notificação a cada leitura; serviço residente separado |
 
 > Pontos que **precisam ser validados na prática** antes de dar como certos: (a) se `GetSystemTimes` fica próximo o suficiente do número do Gerenciador de Tarefas, que usa outro cálculo; (b) quais sensores de GPU a LHM entrega no notebook do usuário (principalmente GPU integrada); (c) se o uso de GPU pelos contadores "GPU Engine" do Windows é leve o bastante para dispensar a LHM quando só o GPU % estiver ligado (decisão D-03 depende disso); (d) ~~o resultado do teste de runtime da D-09~~ (feito em 28/11/2026: .NET 10).
 
@@ -200,7 +202,7 @@ Regra: se uma leitura falhar ou não existir, o campo mostra `—`. Nunca exibir
     { "id": "ramUsage", "enabled": true, "unit": "percent" }
   ],
   "temperatureUnit": "C",
-  "alerts": { "tempWarnC": 80 },
+  "alerts": { "tempWarnC": 80, "temperatureNotificationsEnabled": false },
   "startWithWindows": false,
   "alwaysOnTop": true,
   "settingsWindowTheme": "system",
@@ -276,8 +278,13 @@ Cada fase só termina quando todos os critérios de aceite forem atendidos.
 - Perfis Padrão, Completo e Compacto, com troca pela Início e pela bandeja; Padrão exibe apenas consumos, Completo dá leitura com temperaturas, e Compacto mostra só CPU e RAM. Alterações em Métricas ou Aparência ativam o único perfil Personalizado; cada perfil preserva métricas, layout, opacidade e posição.
 - Aceite: trocar de perfil aplica o visual e a posição imediatamente; uma edição visual é mantida no perfil ativo; configurações globais e carregamento sob demanda da LHM permanecem inalterados.
 
+**Fase 9 — Notificações de temperatura**
+- Toggle em Comportamento para avisos nativos do Windows quando CPU ou GPU cruzar o limite já configurado.
+- Reaproveitar o snapshot de sensores, agrupar CPU/GPU em um único aviso quando necessário e aplicar histerese de 2 °C antes de um novo alerta.
+- Aceite: sem timer, thread, polling ou dependência adicional; desativado por padrão em instalações atualizadas; cada sensor alerta uma vez por entrada na faixa crítica.
+
 **Ideias futuras (fora do escopo atual)**
-- Mini gráfico (sparkline), disco e rede, alertas de temperatura, perfis por monitor.
+- Mini gráfico (sparkline), disco e rede, perfis por monitor.
 
 ## 13. Riscos e mitigação
 

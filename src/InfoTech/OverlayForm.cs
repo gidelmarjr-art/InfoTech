@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using InfoTech.Alerts;
 using InfoTech.Native;
 using InfoTech.Rendering;
 using InfoTech.Sensors;
@@ -31,6 +32,7 @@ internal sealed class OverlayForm : Form
     private readonly SensorService _sensors;
     private readonly WidgetRenderer _renderer = new();
     private readonly SettingsWatcher _watcher;
+    private readonly TemperatureAlertMonitor _temperatureAlerts = new();
     private readonly Timer _deferredReloadTimer;
     private readonly object _snapshotLock = new();
     private readonly Action _applyLatestSnapshot;
@@ -45,6 +47,7 @@ internal sealed class OverlayForm : Form
     private long _deferReloadUntil;
     private bool _contextMenuOpen;
     private bool _hiddenForNoMetrics;
+    private Action<TemperatureAlert>? _temperatureAlertSink;
 
     public OverlayForm(AppSettings settings, SensorService sensors)
     {
@@ -186,6 +189,9 @@ internal sealed class OverlayForm : Form
 
         return true;
     }
+
+    /// <summary>Recebe a ação que mostra o alerta nativo da bandeja; não cria outro canal entre processos.</summary>
+    public void SetTemperatureAlertSink(Action<TemperatureAlert>? sink) => _temperatureAlertSink = sink;
 
     /// <summary>Evita que o reforço de "sempre visível" cubra o menu de contexto do próprio app.</summary>
     public void SetContextMenuOpen(bool open)
@@ -469,6 +475,11 @@ internal sealed class OverlayForm : Form
         if (_renderer.Update(snapshot))
         {
             Invalidate();
+        }
+
+        if (_temperatureAlerts.Evaluate(snapshot, _settings.Alerts) is TemperatureAlert alert)
+        {
+            _temperatureAlertSink?.Invoke(alert);
         }
 
         // Reforço barato (uma chamada por segundo) para casos em que nenhum app novo vem para frente,
