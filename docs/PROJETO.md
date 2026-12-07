@@ -52,6 +52,7 @@ O projeto é de **uso pessoal e de portfólio** do autor.
 | RF-21 | Com notificações de temperatura ativadas, o Windows avisa quando CPU ou GPU cruzar o limite configurado. O alerta usa a leitura existente, não cria polling adicional e só volta a disparar após a temperatura sair da faixa crítica. |
 | RF-22 | A janela de Configurações permite navegação integral por teclado, expõe nomes e descrições aos leitores de tela, mostra foco visível e comunica seleção, alertas e estados também por texto ou ícone. |
 | RF-23 | O widget mantém em memória um histórico circular de, no máximo, cinco minutos e mostra, pelo menu da bandeja ou pela aba **Histórico** de Configurações, mínimos, máximos e médias recentes de CPU, GPU, RAM e temperaturas disponíveis. O diálogo se atualiza somente quando a leitura existente chega. O histórico não gera gráficos, arquivos, polling ou canal residente entre processos e é limpo ao encerrar o widget. |
+| RF-24 | Em **Sobre**, o diagnóstico de sensores explica os pré-requisitos das leituras de CPU, RAM, GPU e temperaturas conforme as métricas selecionadas, indicando ações como ativar a métrica, instalar o PawnIO, executar como administrador ou atualizar o driver. O diagnóstico não inicia sensores adicionais. |
 
 ## 4. Requisitos não funcionais
 
@@ -92,6 +93,7 @@ Os valores abaixo são **metas de projeto**, a serem medidas (seção 14), não 
 | D-16 | **Notificações de temperatura opt-in pela bandeja do Windows**: o alerta é avaliado quando o `SensorSnapshot` existente chega à interface; o mesmo sensor só pode alertar de novo depois de esfriar 2 °C abaixo do limite | Não adiciona timer, thread, consulta ou dependência; evita spam quando a temperatura oscila no limite | Polling exclusivo para alertas; notificação a cada leitura; serviço residente separado |
 | D-17 | **Acessibilidade com controles nativos e foco desenhado nos componentes próprios**: a ordem de Tab segue a navegação lateral e os controles da página; cartões acionáveis, paleta, interruptores e botões de ícone expõem semântica e foco pelo teclado | Mantém a interface leve, sem biblioteca externa, e beneficia teclado e leitores de tela sem alterar o processo residente do widget | Camada de UI de terceiros; atalhos exclusivos do mouse; comunicar estado apenas por cor |
 | D-18 | **Histórico recente circular e efêmero no processo do widget**: cada `SensorSnapshot` já entregue à interface é copiado para um array fixo de structs, dimensionado para até cinco minutos no intervalo configurado. A bandeja abre um diálogo temporário com mínimo, máximo e média, atualizado pelo próprio snapshot; a aba **Histórico** de Configurações exibe a cobertura e envia uma mensagem pontual para abrir esse diálogo no widget. O buffer é limpo ao encerrar | Não cria leitura extra, timer, gráfico, arquivo nem canal residente entre os processos; o custo residente é fixo e pequeno | Histórico em disco; gráficos contínuos; processo ou canal de comunicação adicional para a janela de Configurações |
+| D-19 | **Diagnóstico estático de sensores em Sobre**: a janela temporária de Configurações combina apenas a métrica salva com uma consulta pontual ao registro do PawnIO para explicar a disponibilidade e a ação necessária. Não tenta consultar o processo do widget nem iniciar CPU/GPU/LHM | Mantém a arquitetura de dois processos sem IPC residente e não aumenta memória ou trabalho do widget | Fazer leitura extra de hardware no painel; carregar LHM só para diagnóstico; comunicar snapshots entre processos |
 
 > Pontos que **precisam ser validados na prática** antes de dar como certos: (a) se `GetSystemTimes` fica próximo o suficiente do número do Gerenciador de Tarefas, que usa outro cálculo; (b) quais sensores de GPU a LHM entrega no notebook do usuário (principalmente GPU integrada); (c) se o uso de GPU pelos contadores "GPU Engine" do Windows é leve o bastante para dispensar a LHM quando só o GPU % estiver ligado (decisão D-03 depende disso); (d) ~~o resultado do teste de runtime da D-09~~ (feito em 28/11/2026: .NET 10).
 
@@ -297,6 +299,11 @@ Cada fase só termina quando todos os critérios de aceite forem atendidos.
 - Buffer circular de structs para, no máximo, cinco minutos de amostras já lidas, sem arquivo, rede, timer ou polling novo.
 - Item “Histórico recente” no menu do widget e da bandeja, e uma aba **Histórico** em Configurações, abrindo um diálogo temporário com mínimo, máximo e média de CPU, GPU, RAM e temperaturas quando disponíveis. O diálogo atualiza quando chega uma nova amostra, sem timer próprio.
 - Aceite: não há gráfico contínuo no widget, não há persistência nem comunicação extra com Configurações, o resumo respeita leituras indisponíveis e o buffer é descartado ao encerrar o widget.
+
+**Fase 12 — Diagnóstico de sensores**
+- Em **Sobre**, listar CPU, RAM, GPU e temperaturas com pré-requisitos e ação objetiva para cada indisponibilidade conhecida.
+- Reaproveitar a configuração atual e consultar apenas a instalação do PawnIO; o painel não cria leituras, timers, IPC residente nem carrega a LibreHardwareMonitor.
+- Aceite: a mudança de métricas atualiza os textos do diagnóstico enquanto a janela está aberta; ausência do PawnIO, necessidade de administrador e limites de driver/hardware da GPU são compreensíveis sem depender apenas de cor.
 
 **Ideias futuras (fora do escopo atual)**
 - Mini gráfico (sparkline), disco e rede, perfis por monitor.
