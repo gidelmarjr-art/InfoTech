@@ -40,6 +40,7 @@ internal sealed class OverlayForm : Form
     private readonly Action _applyLatestSnapshot;
     private readonly NativeMethods.WinEventProc _foregroundChanged;
     private readonly NativeMethods.LowLevelMouseProc _mouseButtonPressed;
+    private readonly GlobalShortcutRegistration _globalShortcut = new();
 
     private AppSettings _settings;
     private SensorSnapshot _latestSnapshot;
@@ -278,6 +279,7 @@ internal sealed class OverlayForm : Form
 
         ApplyWindowStyle();
         ApplyTopMost();
+        ConfigureGlobalShortcut();
 
         if (!_settings.HasEnabledMetrics())
         {
@@ -291,6 +293,12 @@ internal sealed class OverlayForm : Form
 
     protected override void WndProc(ref Message m)
     {
+        if (_globalShortcut.IsHotKeyMessage(m))
+        {
+            if (Visible) HideWidget(); else ShowWidget();
+            return;
+        }
+
         if (Program.ShowWidgetMessage != 0 && m.Msg == (int)Program.ShowWidgetMessage)
         {
             ShowWidget();
@@ -387,6 +395,7 @@ internal sealed class OverlayForm : Form
             _deferredReloadTimer.Dispose();
             _renderer.Dispose();
             _history.Clear();
+            _globalShortcut.Dispose();
         }
 
         RemoveForegroundHook();
@@ -423,6 +432,7 @@ internal sealed class OverlayForm : Form
             loaded.WindowY = Top;
         }
         _settings = loaded;
+        ConfigureGlobalShortcut();
         _history.ConfigureInterval(_settings.UpdateIntervalMs);
 
         if (!_settings.HasEnabledMetrics())
@@ -464,6 +474,14 @@ internal sealed class OverlayForm : Form
 
         _renderer.Update(snapshot);
         Invalidate();
+    }
+
+    private void ConfigureGlobalShortcut()
+    {
+        if (IsHandleCreated)
+        {
+            _globalShortcut.Configure(Handle, _settings.GlobalShortcutEnabled, _settings.GlobalShortcut);
+        }
     }
 
     private void ConfigureSensors()

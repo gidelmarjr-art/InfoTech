@@ -4,8 +4,8 @@ Memória compartilhada entre Claude, Codex e o usuário. **Todo agente deve ler 
 
 ## Estado atual
 
-- Fase atual: **Fase 12 — Diagnóstico de sensores**.
-- Última fase concluída: **Fase 11 — Histórico leve em memória**
+- Fase atual: **Fase 13 — Atalho global configurável**.
+- Última fase concluída: **Fase 12 — Diagnóstico de sensores**
 - Branch principal: `main`
 
 ## Em andamento
@@ -76,6 +76,8 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 ## Registro de trabalho
 
 Formato: `data — agente — o que mudou — o que falta`. Entradas mais recentes no topo.
+
+- 07/12/2026 — Codex — Fase 13 implementada na branch `codex/atalho-global`: Comportamento ganhou ativação opt-in e seleção de combinação para mostrar/ocultar o widget com outro aplicativo em foco. O widget usa `RegisterHotKey`/`WM_HOTKEY` com `MOD_NOREPEAT`, sem hook global, timer, polling, thread ou dependência. A preferência é salva no settings.json, recarregada pelo watcher existente e o registro é liberado no encerramento. Incluídos testes de parse/formatação da combinação. Build Release do app e dos testes: 0 avisos, 0 erros. Falta validação manual no Windows da ativação, troca de combinação e conflito com outro programa, além da medição de memória privada do widget.
 
 - 07/12/2026 — Codex — Fase 12 implementada na branch `codex/diagnostico-sensores`: **Sobre** agora apresenta um diagnóstico objetivo de CPU, RAM, GPU e temperaturas conforme as métricas ligadas. Explica como ativar uma métrica, quando o contador GPU Engine/driver pode não estar disponível, quando o PawnIO precisa ser instalado e quando o widget deve ser reiniciado como administrador. Os textos se atualizam ao alterar Métricas na mesma janela; há um atalho para a seção correspondente e permanece disponível o link oficial do PawnIO. A tela consulta somente uma vez o registro do PawnIO: não carrega a LibreHardwareMonitor, não abre sensores, não cria timer, polling, IPC ou custo no processo residente. Incluídos 4 testes unitários para as condições de temperatura e GPU. Build individual Release de `InfoTech` e `InfoTech.Tests`: 0 avisos, 0 erros. Falta validação visual/manual da tela Sobre e medição de memória privada do widget.
 

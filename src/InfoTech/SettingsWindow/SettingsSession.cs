@@ -207,6 +207,8 @@ internal sealed class SettingsSession : IDisposable
         }
 
         if (edited.UpdateIntervalMs != baseline.UpdateIntervalMs) destination.UpdateIntervalMs = edited.UpdateIntervalMs;
+        if (edited.GlobalShortcutEnabled != baseline.GlobalShortcutEnabled) destination.GlobalShortcutEnabled = edited.GlobalShortcutEnabled;
+        if (!string.Equals(edited.GlobalShortcut, baseline.GlobalShortcut, StringComparison.Ordinal)) destination.GlobalShortcut = edited.GlobalShortcut;
         if (!string.Equals(edited.ActiveDisplayProfile, baseline.ActiveDisplayProfile, StringComparison.Ordinal))
         {
             destination.ActiveDisplayProfile = edited.ActiveDisplayProfile;

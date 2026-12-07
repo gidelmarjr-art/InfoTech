@@ -39,6 +39,7 @@ internal static class FluentIcons
     public const string Folder = "\uE838";
     public const string Gpu = "\uF211";
     public const string Update = "\uE895";
+    public const string Keyboard = "\uE765";
 
     private static string? _familyName;
 

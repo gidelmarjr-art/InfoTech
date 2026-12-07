@@ -10,6 +10,7 @@ namespace InfoTech.SettingsWindow;
 internal sealed class BehaviorPage : SettingsPage
 {
     private static readonly int[] Intervals = [1000, 2000, 3000, 5000];
+    private static readonly string[] GlobalShortcuts = ["Ctrl+Alt+I", "Ctrl+Shift+I", "Alt+Shift+I", "Ctrl+Alt+M", "Ctrl+Alt+H"];
 
     private readonly AppSettings _s;
     private readonly ToggleSwitch _startupToggle;
@@ -55,6 +56,14 @@ internal sealed class BehaviorPage : SettingsPage
         AddCard(FluentIcons.Warning, "Alerta de temperatura", "Temperaturas a partir deste valor ficam em vermelho",
             CreateWarnThreshold(s));
 
+        AddSection("Atalho global");
+        AddCard(FluentIcons.Keyboard, "Mostrar ou ocultar widget", $"{FormatShortcut(s)} · funciona mesmo com outro aplicativo em foco.",
+            CreateToggle(s.GlobalShortcutEnabled, on => s.GlobalShortcutEnabled = on));
+        int shortcutIndex = Array.IndexOf(GlobalShortcuts, s.GlobalShortcut);
+        AddCard(FluentIcons.Keyboard, "Combinação", "Escolha uma combinação reservada para o InfoTech.",
+            CreateCombo(["Ctrl + Alt + I", "Ctrl + Shift + I", "Alt + Shift + I", "Ctrl + Alt + M", "Ctrl + Alt + H"], shortcutIndex < 0 ? 0 : shortcutIndex,
+                index => s.GlobalShortcut = GlobalShortcuts[index], width: 190));
+
         AddSection("Notificações");
         AddCard(
             FluentIcons.Warning,
@@ -63,6 +72,9 @@ internal sealed class BehaviorPage : SettingsPage
             CreateToggle(s.Alerts.TemperatureNotificationsEnabled, on => s.Alerts.TemperatureNotificationsEnabled = on));
 
     }
+
+    private static string FormatShortcut(AppSettings settings) =>
+        GlobalShortcutCombination.TryParse(settings.GlobalShortcut, out GlobalShortcutCombination shortcut) ? shortcut.DisplayText : GlobalShortcutCombination.Default().DisplayText;
 
     private void OnStartupChanged(bool on)
     {
