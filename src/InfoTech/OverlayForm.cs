@@ -210,6 +210,19 @@ internal sealed class OverlayForm : Form
 
     /// <summary>Tema salvo para o diálogo temporário acompanhar a preferência da janela de Configurações.</summary>
     public string SettingsWindowTheme => _settings.SettingsWindowTheme;
+    public string AppearanceTheme => _settings.Theme;
+    public string AppearanceLayout => _settings.Layout;
+    public double AppearanceOpacity => _settings.Opacity;
+
+    /// <summary>Altera rapidamente uma preferência visual e passa o perfil atual para Personalizado.</summary>
+    public void UpdateAppearance(Action<AppSettings> update)
+    {
+        update(_settings);
+        _settings.ActivateCustomDisplayProfile();
+        ApplyRendererSettings();
+        ApplyWindowStyle();
+        SaveSettings();
+    }
 
     /// <summary>
     /// Suspende temporariamente o reforço de janela no topo enquanto um diálogo do widget precisa receber foco.
