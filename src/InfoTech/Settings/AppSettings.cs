@@ -62,6 +62,8 @@ internal sealed class AppSettings
     public int UpdateIntervalMs { get; set; } = MinUpdateIntervalMs;
     public bool GlobalShortcutEnabled { get; set; }
     public string GlobalShortcut { get; set; } = GlobalShortcutCombination.DefaultText;
+    public bool FocusModeEnabled { get; set; }
+    public bool EconomyModeEnabled { get; set; }
 
     /// <summary>Nome do perfil visual aplicado no widget.</summary>
     public string ActiveDisplayProfile { get; set; } = "Padrão";
@@ -121,6 +123,8 @@ internal sealed class AppSettings
         UpdateIntervalMs = source.UpdateIntervalMs;
         GlobalShortcutEnabled = source.GlobalShortcutEnabled;
         GlobalShortcut = source.GlobalShortcut;
+        FocusModeEnabled = source.FocusModeEnabled;
+        EconomyModeEnabled = source.EconomyModeEnabled;
         ActiveDisplayProfile = source.ActiveDisplayProfile;
         LastVisibleDisplayProfile = source.LastVisibleDisplayProfile;
         DisplayProfiles = CloneProfiles(source.DisplayProfiles);

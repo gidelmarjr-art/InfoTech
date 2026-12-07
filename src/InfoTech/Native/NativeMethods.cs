@@ -28,8 +28,11 @@ internal static class NativeMethods
     internal const uint SWP_NOACTIVATE = 0x0010;
     internal const uint SWP_NOOWNERZORDER = 0x0200;
     internal const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+    internal const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
+    internal const int OBJID_WINDOW = 0;
     internal const uint WINEVENT_OUTOFCONTEXT = 0x0000;
     internal const uint WINEVENT_SKIPOWNPROCESS = 0x0002;
+    internal const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
 
     internal const int SW_RESTORE = 9;
     internal const int SB_HORZ = 0;
@@ -106,6 +109,9 @@ internal static class NativeMethods
         public nuint ExtraInfo;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+
     /// <summary>Tempos acumulados do sistema (FILETIME, em unidades de 100 ns). O tempo de kernel inclui o ocioso.</summary>
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -138,6 +144,17 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool GetWindowRect(nint hWnd, out RECT rect);
+
+    [DllImport("user32.dll")]
+    internal static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool IsZoomed(nint hWnd);
 
     /// <summary>Avisa quando outro app vem para frente, sem precisar consultar nada periodicamente.</summary>
     [DllImport("user32.dll")]

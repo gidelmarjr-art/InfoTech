@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using Microsoft.Win32;
 using InfoTech.Alerts;
 using InfoTech.History;
 using InfoTech.Native;
@@ -39,18 +40,21 @@ internal sealed class OverlayForm : Form
     private readonly object _snapshotLock = new();
     private readonly Action _applyLatestSnapshot;
     private readonly NativeMethods.WinEventProc _foregroundChanged;
+    private readonly NativeMethods.WinEventProc _foregroundWindowMoved;
     private readonly NativeMethods.LowLevelMouseProc _mouseButtonPressed;
     private readonly GlobalShortcutRegistration _globalShortcut = new();
 
     private AppSettings _settings;
     private SensorSnapshot _latestSnapshot;
     private nint _foregroundHook;
+    private nint _foregroundWindowMovedHook;
     private nint _menuForegroundHook;
     private nint _menuMouseHook;
     private long _deferReloadUntil;
     private bool _contextMenuOpen;
     private bool _temporaryDialogOpen;
     private bool _hiddenForNoMetrics;
+    private bool _hiddenForFocusMode;
     private Action<TemperatureAlert>? _temperatureAlertSink;
     private Action? _historyDialogRequestSink;
 
@@ -64,6 +68,7 @@ internal sealed class OverlayForm : Form
         _history = new MetricHistoryBuffer(settings.UpdateIntervalMs);
         _applyLatestSnapshot = () => ApplyLatestSnapshot(recordHistory: true);
         _foregroundChanged = OnForegroundChanged; // mantido em campo para o GC não coletar o callback
+        _foregroundWindowMoved = OnForegroundWindowMoved;
         _mouseButtonPressed = OnLowLevelMouseButtonPressed;
         _deferredReloadTimer = new Timer { Interval = OwnWriteGraceMs };
         _deferredReloadTimer.Tick += OnDeferredReloadTick;
@@ -85,6 +90,7 @@ internal sealed class OverlayForm : Form
         _sensors.SnapshotReady += OnSnapshotReady;
         _watcher = new SettingsWatcher(this);
         _watcher.SettingsChanged += ReloadSettings;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
     }
 
     /// <summary>Travar posição: impede arrastar o widget; ele continua respondendo ao botão direito.</summary>
@@ -162,6 +168,7 @@ internal sealed class OverlayForm : Form
     public void HideWidget()
     {
         _hiddenForNoMetrics = false;
+        _hiddenForFocusMode = false;
         Hide();
     }
 
@@ -343,6 +350,7 @@ internal sealed class OverlayForm : Form
         // Regra 8: oculto, não lê sensores.
         if (Visible)
         {
+            ConfigureEffectiveInterval();
             _sensors.Start();
 
             // Ao aparecer, reaplica "ignorar o mouse" e opacidade: o Windows Forms pode recalcular os
@@ -352,6 +360,7 @@ internal sealed class OverlayForm : Form
         }
         else
         {
+            ConfigureEffectiveInterval();
             _sensors.Stop();
         }
     }
@@ -394,6 +403,7 @@ internal sealed class OverlayForm : Form
         _sensors.Stop();
         _watcher.SettingsChanged -= ReloadSettings;
         RemoveForegroundHook();
+        RemoveForegroundWindowMovedHook();
         RemoveMenuForegroundHook();
         RemoveMenuMouseHook();
         SavePosition();
@@ -409,9 +419,11 @@ internal sealed class OverlayForm : Form
             _renderer.Dispose();
             _history.Clear();
             _globalShortcut.Dispose();
+            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         }
 
         RemoveForegroundHook();
+        RemoveForegroundWindowMovedHook();
         RemoveMenuForegroundHook();
         RemoveMenuMouseHook();
         base.Dispose(disposing);
@@ -462,11 +474,17 @@ internal sealed class OverlayForm : Form
         ApplyWindowStyle();
         ApplyTopMost();
         ConfigureSensors();
-        _sensors.SetInterval(loaded.UpdateIntervalMs);
+        ConfigureEffectiveInterval();
         ApplyLatestSnapshot();
         if (_hiddenForNoMetrics)
         {
             _hiddenForNoMetrics = false;
+            Visible = true;
+        }
+
+        if (!_settings.FocusModeEnabled && _hiddenForFocusMode)
+        {
+            _hiddenForFocusMode = false;
             Visible = true;
         }
     }
@@ -629,7 +647,7 @@ internal sealed class OverlayForm : Form
         Location = ResolveStartLocation();
         ApplyWindowStyle();
         ConfigureSensors();
-        _sensors.SetInterval(_settings.UpdateIntervalMs);
+        ConfigureEffectiveInterval();
         SaveSettings();
         return true;
     }
@@ -671,7 +689,7 @@ internal sealed class OverlayForm : Form
     {
         TopMost = _settings.AlwaysOnTop;
 
-        if (_settings.AlwaysOnTop && IsHandleCreated && _foregroundHook == 0)
+        if ((_settings.AlwaysOnTop || _settings.FocusModeEnabled) && IsHandleCreated && _foregroundHook == 0)
         {
             // Quando qualquer app (ou a barra de tarefas) vem para frente, o widget volta para cima.
             _foregroundHook = NativeMethods.SetWinEventHook(
@@ -684,9 +702,27 @@ internal sealed class OverlayForm : Form
                 NativeMethods.WINEVENT_OUTOFCONTEXT | NativeMethods.WINEVENT_SKIPOWNPROCESS);
             BringToTopMost();
         }
-        else if (!_settings.AlwaysOnTop)
+        else if (!_settings.AlwaysOnTop && !_settings.FocusModeEnabled)
         {
             RemoveForegroundHook();
+        }
+
+        if (_settings.FocusModeEnabled && IsHandleCreated && _foregroundWindowMovedHook == 0)
+        {
+            // A troca de janela não acontece quando o usuário pressiona F11 ou maximiza o app que já
+            // está em foco. Este evento do Windows cobre essas alterações sem um timer de consulta.
+            _foregroundWindowMovedHook = NativeMethods.SetWinEventHook(
+                NativeMethods.EVENT_OBJECT_LOCATIONCHANGE,
+                NativeMethods.EVENT_OBJECT_LOCATIONCHANGE,
+                0,
+                _foregroundWindowMoved,
+                0,
+                0,
+                NativeMethods.WINEVENT_OUTOFCONTEXT | NativeMethods.WINEVENT_SKIPOWNPROCESS);
+        }
+        else if (!_settings.FocusModeEnabled)
+        {
+            RemoveForegroundWindowMovedHook();
         }
     }
 
@@ -696,6 +732,15 @@ internal sealed class OverlayForm : Form
         {
             NativeMethods.UnhookWinEvent(_foregroundHook);
             _foregroundHook = 0;
+        }
+    }
+
+    private void RemoveForegroundWindowMovedHook()
+    {
+        if (_foregroundWindowMovedHook != 0)
+        {
+            NativeMethods.UnhookWinEvent(_foregroundWindowMovedHook);
+            _foregroundWindowMovedHook = 0;
         }
     }
 
@@ -734,7 +779,76 @@ internal sealed class OverlayForm : Form
             return;
         }
 
+        try
+        {
+            BeginInvoke((Action)(() => HandleForegroundWindow(hwnd)));
+        }
+        catch (InvalidOperationException)
+        {
+            // A janela encerrou antes do despacho.
+        }
+    }
+
+    private void OnForegroundWindowMoved(
+        nint hook, uint eventType, nint hwnd, int idObject, int idChild, uint eventThread, uint eventTime)
+    {
+        // A notificação também é emitida para elementos internos; somente a janela em primeiro plano
+        // pode fazer o modo foco mudar de estado.
+        if (idObject != NativeMethods.OBJID_WINDOW || hwnd == 0 || hwnd != NativeMethods.GetForegroundWindow())
+        {
+            return;
+        }
+
+        try
+        {
+            BeginInvoke((Action)(() => HandleForegroundWindow(hwnd)));
+        }
+        catch (InvalidOperationException)
+        {
+            // A janela encerrou antes do despacho.
+        }
+    }
+
+    private void HandleForegroundWindow(nint hwnd)
+    {
+        if (_settings.FocusModeEnabled && IsFullScreenWindow(hwnd))
+        {
+            if (Visible)
+            {
+                _hiddenForFocusMode = true;
+                Hide();
+            }
+            return;
+        }
+
+        if (_hiddenForFocusMode)
+        {
+            _hiddenForFocusMode = false;
+            if (_settings.HasEnabledMetrics()) Visible = true;
+        }
         BringToTopMost();
+    }
+
+    private static bool IsFullScreenWindow(nint hwnd)
+    {
+        if (hwnd == 0) return false;
+
+        // Para este modo, uma janela maximizada também merece foco: é a expectativa ao maximizar
+        // qualquer aplicativo, mesmo que a moldura não ocupe cada pixel do monitor.
+        if (NativeMethods.IsZoomed(hwnd)) return true;
+        if (!NativeMethods.GetWindowRect(hwnd, out NativeMethods.RECT rect)) return false;
+        Rectangle screen = Screen.FromHandle(hwnd).Bounds;
+        const int tolerance = 2;
+        return rect.Left <= screen.Left + tolerance && rect.Top <= screen.Top + tolerance
+            && rect.Right >= screen.Right - tolerance && rect.Bottom >= screen.Bottom - tolerance;
+    }
+
+    private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e) => ConfigureEffectiveInterval();
+
+    private void ConfigureEffectiveInterval()
+    {
+        bool onBattery = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline;
+        _sensors.SetInterval(EconomyModePolicy.GetEffectiveInterval(_settings.UpdateIntervalMs, _settings.EconomyModeEnabled, onBattery, Visible));
     }
 
     private void CloseContextMenuAfterFocusChange()
