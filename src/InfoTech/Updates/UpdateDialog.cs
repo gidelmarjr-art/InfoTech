@@ -37,12 +37,7 @@ internal static class UpdateDialog
     public static void ShowAvailable(IWin32Window? owner, UpdateRelease release)
     {
         bool canDownload = release.Installer is not null && release.InstallerChecksum is not null;
-        string details = string.IsNullOrWhiteSpace(release.Notes) ? string.Empty : $"\n\nNovidades:\n{TrimNotes(release.Notes)}";
-        string text = canDownload
-            ? $"A versão {FormatVersion(release.Version)} está disponível.{details}\n\nDeseja baixar o instalador agora? O arquivo será conferido antes de ser aberto."
-            : $"A versão {FormatVersion(release.Version)} está disponível.{details}\n\nEsta Release ainda não inclui o instalador com verificação de integridade. Deseja abrir a página oficial da Release?";
-
-        if (!UpdatePromptDialog.Confirm(owner, text, canDownload ? "Baixar agora" : "Abrir Release"))
+        if (!UpdateAvailableDialog.Confirm(owner, release, canDownload ? "Baixar agora" : "Abrir Release"))
         {
             return;
         }
@@ -58,9 +53,4 @@ internal static class UpdateDialog
         }
     }
 
-    private static string TrimNotes(string notes) => notes.Length <= 700 ? notes : notes[..700] + "…";
-
-    private static string FormatVersion(Version? version) => version is null
-        ? "nova"
-        : $"{version.Major}.{version.Minor}.{version.Build}";
 }

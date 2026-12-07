@@ -113,7 +113,7 @@ internal sealed class UpdatePromptDialog : Form
         }
     }
 
-    private static Button CreateButton(string text, bool primary)
+    internal static Button CreateButton(string text, bool primary)
     {
         var button = new Button
         {

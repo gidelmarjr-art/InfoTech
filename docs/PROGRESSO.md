@@ -14,7 +14,7 @@ Liste aqui o que cada agente está fazendo agora, para evitar que dois mexam nos
 
 | Agente | Branch | Tarefa | Arquivos que está editando |
 |---|---|---|---|
-| Codex | `codex/importar-exportar-configuracoes` | Fase 17 implementada; aguarda validação manual e medição | `Settings`, `OverlayForm`, Sobre, testes e documentação |
+| Codex | `codex/notas-atualizacao-responsivas` | Corrige a exibição de notas longas da Release | `Updates`, testes e documentação |
 
 ## Próximos passos
 
@@ -76,6 +76,8 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 ## Registro de trabalho
 
 Formato: `data — agente — o que mudou — o que falta`. Entradas mais recentes no topo.
+
+- 07/12/2026 — Codex — Corrigida na branch `codex/notas-atualizacao-responsivas` a janela de atualização para notas longas do GitHub Releases. O diálogo específico de atualização agora é redimensionável, mantém o rodapé de ações sempre visível e apresenta as notas completas em área rolável. Um parser leve e local trata títulos, listas, citações, separadores, negrito, itálico e código Markdown em controles nativos; não há WebView, HTML, dependência, rede ou custo no processo residente. Incluídos testes unitários do parser. Build individual Release de `InfoTech` e `InfoTech.Tests`: 0 avisos, 0 erros. Falta validação visual com a Release v1.2.0 longa e medição de memória privada do widget.
 
 - 07/12/2026 — Codex — Fase 17 implementada na branch `codex/importar-exportar-configuracoes`: a seção **Sobre** ganhou ações manuais de exportar e importar configurações. O backup é um JSON versionado que guarda perfis, métricas, aparência e posição; a importação valida formato e versão antes de confirmar a substituição. Ao restaurar, o widget recebe a alteração pelo `settings.json` e aplica também a posição do perfil importado. As opções de inicialização com o Windows são preservadas, pois afetam o sistema e continuam exigindo ação explícita em Comportamento. Não foram criados polling, processo, rede, telemetria ou dependências. Incluídos testes unitários do envelope de backup. Build individual Release de `InfoTech` e `InfoTech.Tests`: 0 avisos, 0 erros. `dotnet test` detecta a DLL, mas o runner não devolve resultado neste ambiente; falta validar manualmente exportação, cancelamento, backup inválido, restauração e medição de memória privada do widget.
 
