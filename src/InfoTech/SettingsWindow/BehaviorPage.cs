@@ -32,6 +32,10 @@ internal sealed class BehaviorPage : SettingsPage
         AddCard(FluentIcons.Lock, "Travar posição", "Impede arrastar o widget sem querer",
             CreateToggle(s.Locked, on => s.Locked = on));
 
+        AddCard(FluentIcons.Pin, "Fixação inteligente de posição",
+            "Encaixa perto dos cantos e mantém a posição relativa ao monitor após mudar tela ou resolução.",
+            CreateToggle(s.SmartPositioningEnabled, on => s.SmartPositioningEnabled = on));
+
         AddCard(FluentIcons.Mouse, "Ignorar o mouse", "Visível, mas o clique atravessa (menu só pela bandeja)",
             CreateToggle(s.IsClickThrough, on => s.ClickThrough = on));
         AddCard(FluentIcons.Focus, "Modo foco para tela cheia", "Oculta o widget ao entrar em tela cheia e restaura ao sair.",

@@ -176,6 +176,10 @@ internal sealed class SettingsSession : IDisposable
     private static void MergeLocalChanges(AppSettings baseline, AppSettings edited, AppSettings destination)
     {
         if (edited.Locked != baseline.Locked) destination.Locked = edited.Locked;
+        if (edited.SmartPositioningEnabled != baseline.SmartPositioningEnabled)
+        {
+            destination.SmartPositioningEnabled = edited.SmartPositioningEnabled;
+        }
         if (edited.ClickThrough != baseline.ClickThrough) destination.ClickThrough = edited.ClickThrough;
         if (edited.Opacity != baseline.Opacity) destination.Opacity = edited.Opacity;
         if (!string.Equals(edited.Layout, baseline.Layout, StringComparison.Ordinal)) destination.Layout = edited.Layout;

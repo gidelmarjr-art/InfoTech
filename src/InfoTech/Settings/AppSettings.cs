@@ -19,6 +19,20 @@ internal sealed class AppSettings
 
     public int? WindowY { get; set; }
 
+    /// <summary>Ativa encaixe nos cantos e restauração proporcional ao monitor.</summary>
+    public bool SmartPositioningEnabled { get; set; }
+
+    /// <summary>Monitor em que a posição proporcional foi registrada.</summary>
+    public string? PositionMonitorDeviceName { get; set; }
+
+    /// <summary>Posição proporcional no monitor salvo, de 0 a 1.</summary>
+    public double? PositionRelativeX { get; set; }
+
+    public double? PositionRelativeY { get; set; }
+
+    /// <summary>Canto escolhido por encaixe; nulo quando a posição é livre.</summary>
+    public string? PositionAnchor { get; set; }
+
     /// <summary>Travar posição: o widget não pode ser arrastado (o botão direito continua abrindo o menu).</summary>
     public bool Locked { get; set; }
 
@@ -102,6 +116,11 @@ internal sealed class AppSettings
     {
         WindowX = source.WindowX;
         WindowY = source.WindowY;
+        SmartPositioningEnabled = source.SmartPositioningEnabled;
+        PositionMonitorDeviceName = source.PositionMonitorDeviceName;
+        PositionRelativeX = source.PositionRelativeX;
+        PositionRelativeY = source.PositionRelativeY;
+        PositionAnchor = source.PositionAnchor;
         Locked = source.Locked;
         ClickThrough = source.ClickThrough;
         Opacity = source.Opacity;
@@ -160,6 +179,14 @@ internal sealed class AppSettings
             FontScale = 1.0;
         }
 
+        PositionMonitorDeviceName = string.IsNullOrWhiteSpace(PositionMonitorDeviceName) ? null : PositionMonitorDeviceName;
+        PositionRelativeX = IsValidRelative(PositionRelativeX) ? PositionRelativeX : null;
+        PositionRelativeY = IsValidRelative(PositionRelativeY) ? PositionRelativeY : null;
+        if (!WidgetPositioning.IsValidAnchor(PositionAnchor))
+        {
+            PositionAnchor = null;
+        }
+
         // Antes de 30/11/2026, "travar posição" também deixava o clique atravessar: mantém o mesmo comportamento.
         ClickThrough ??= Locked;
 
@@ -213,6 +240,10 @@ internal sealed class AppSettings
         Opacity = profile.Opacity;
         WindowX = profile.WindowX;
         WindowY = profile.WindowY;
+        PositionMonitorDeviceName = profile.PositionMonitorDeviceName;
+        PositionRelativeX = profile.PositionRelativeX;
+        PositionRelativeY = profile.PositionRelativeY;
+        PositionAnchor = profile.PositionAnchor;
         if (HasEnabledMetrics())
         {
             LastVisibleDisplayProfile = profile.Name;
@@ -256,6 +287,10 @@ internal sealed class AppSettings
         custom.Opacity = Opacity;
         custom.WindowX = WindowX;
         custom.WindowY = WindowY;
+        custom.PositionMonitorDeviceName = PositionMonitorDeviceName;
+        custom.PositionRelativeX = PositionRelativeX;
+        custom.PositionRelativeY = PositionRelativeY;
+        custom.PositionAnchor = PositionAnchor;
         ActiveDisplayProfile = CustomDisplayProfileName;
         return true;
     }
@@ -277,6 +312,10 @@ internal sealed class AppSettings
         {
             profile.WindowX = WindowX;
             profile.WindowY = WindowY;
+            profile.PositionMonitorDeviceName = PositionMonitorDeviceName;
+            profile.PositionRelativeX = PositionRelativeX;
+            profile.PositionRelativeY = PositionRelativeY;
+            profile.PositionAnchor = PositionAnchor;
         }
     }
 
@@ -394,6 +433,10 @@ internal sealed class AppSettings
             existing.Opacity = custom.Opacity;
             existing.WindowX = custom.WindowX;
             existing.WindowY = custom.WindowY;
+            existing.PositionMonitorDeviceName = custom.PositionMonitorDeviceName;
+            existing.PositionRelativeX = custom.PositionRelativeX;
+            existing.PositionRelativeY = custom.PositionRelativeY;
+            existing.PositionAnchor = custom.PositionAnchor;
         }
 
         ActiveDisplayProfile = CustomDisplayProfileName;
@@ -428,6 +471,10 @@ internal sealed class AppSettings
         Opacity = Opacity,
         WindowX = WindowX,
         WindowY = WindowY,
+        PositionMonitorDeviceName = PositionMonitorDeviceName,
+        PositionRelativeX = PositionRelativeX,
+        PositionRelativeY = PositionRelativeY,
+        PositionAnchor = PositionAnchor,
     };
 
     private static DisplayProfile CreateCompleteProfile()
@@ -477,11 +524,19 @@ internal sealed class AppSettings
 
         int? windowX = existing.WindowX;
         int? windowY = existing.WindowY;
+        string? positionMonitorDeviceName = existing.PositionMonitorDeviceName;
+        double? positionRelativeX = existing.PositionRelativeX;
+        double? positionRelativeY = existing.PositionRelativeY;
+        string? positionAnchor = existing.PositionAnchor;
         existing.Metrics = replacement.Metrics;
         existing.Layout = replacement.Layout;
         existing.Opacity = replacement.Opacity;
         existing.WindowX = windowX;
         existing.WindowY = windowY;
+        existing.PositionMonitorDeviceName = positionMonitorDeviceName;
+        existing.PositionRelativeX = positionRelativeX;
+        existing.PositionRelativeY = positionRelativeY;
+        existing.PositionAnchor = positionAnchor;
     }
 
     private void RenameBuiltinProfile(string oldName, string newName)
@@ -503,4 +558,6 @@ internal sealed class AppSettings
 
         return copy;
     }
+
+    private static bool IsValidRelative(double? value) => value is >= 0 and <= 1;
 }

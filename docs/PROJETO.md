@@ -56,6 +56,7 @@ O projeto é de **uso pessoal e de portfólio** do autor.
 | RF-25 | Em **Comportamento**, o usuário pode ativar e escolher um atalho global para mostrar ou ocultar o widget, inclusive com outro aplicativo em foco. |
 | RF-26 | O menu de contexto do widget e da bandeja oferece atalhos rápidos de aparência para tema, opacidade e layout, aplicados imediatamente e persistidos no perfil Personalizado. |
 | RF-27 | O modo foco oculta automaticamente o widget quando outro aplicativo ocupa toda a tela e o restaura ao sair; o modo economia reduz o intervalo na bateria e mantém as leituras pausadas quando oculto. |
+| RF-28 | Em **Comportamento**, a fixação inteligente de posição pode encaixar o widget nos cantos e preservar sua posição relativa ao monitor quando a resolução ou os monitores mudam. |
 
 ## 4. Requisitos não funcionais
 
@@ -100,6 +101,7 @@ Os valores abaixo são **metas de projeto**, a serem medidas (seção 14), não 
 | D-20 | **Atalho global por RegisterHotKey**: o widget registra a combinação escolhida no handle já existente e recebe `WM_HOTKEY`; a configuração fica desligada por padrão e é recarregada pelo settings.json | Não exige hook global, polling, thread nem dependência; `MOD_NOREPEAT` evita alternâncias repetidas ao segurar a tecla | Gancho de teclado de baixo nível; timer para consultar teclas |
 | D-21 | **Aparência rápida no menu compartilhado**: tema, opacidade e layout são submenus do mesmo ContextMenuStrip usado pelo widget e pela bandeja; cada ação aplica o renderizador e grava o perfil Personalizado | Não cria janela nem processo; reaproveita menu e persistência existentes | Duplicar menus; alterar presets prontos diretamente |
 | D-22 | **Foco e economia por eventos do Windows**: o modo foco usa `EVENT_SYSTEM_FOREGROUND` e `EVENT_OBJECT_LOCATIONCHANGE` para reconhecer, sem consulta periódica, a janela ativa ao trocar de aplicativo, maximizar ou entrar/sair de tela cheia; economia reage a `SystemEvents.PowerModeChanged` e à visibilidade | Mantém CPU baixa: oculto continua sem leituras e na bateria usa no mínimo 3 s | Polling de janelas, energia ou bateria; serviço separado |
+| D-23 | **Fixação inteligente por contexto de monitor**: quando ativada, a posição ainda é gravada em pixels para compatibilidade, mas também guarda o monitor, coordenadas proporcionais e a âncora de canto. O widget usa `SystemEvents.DisplaySettingsChanged` para reposicionar-se diante de resolução ou monitor alterado | Preserva a intenção visual sem consulta periódica, sem processo nem dependência; arquivos antigos continuam usando a posição absoluta existente | Polling de monitores; alterar a posição enquanto o widget está oculto; depender de APIs de terceiros |
 
 > Pontos que **precisam ser validados na prática** antes de dar como certos: (a) se `GetSystemTimes` fica próximo o suficiente do número do Gerenciador de Tarefas, que usa outro cálculo; (b) quais sensores de GPU a LHM entrega no notebook do usuário (principalmente GPU integrada); (c) se o uso de GPU pelos contadores "GPU Engine" do Windows é leve o bastante para dispensar a LHM quando só o GPU % estiver ligado (decisão D-03 depende disso); (d) ~~o resultado do teste de runtime da D-09~~ (feito em 28/11/2026: .NET 10).
 
@@ -318,6 +320,15 @@ Cada fase só termina quando todos os critérios de aceite forem atendidos.
 **Fase 14 — Atalhos rápidos de aparência**
 - Submenu compartilhado entre widget e bandeja para alternar tema, opacidade e layout sem abrir Configurações.
 - Aceite: a alteração é imediata, persistida no perfil Personalizado e não cria processo, timer ou dependência.
+
+**Fase 15 — Modo foco e economia**
+- Opções opt-in em Comportamento: ocultar o widget quando a janela ativa estiver maximizada/em tela cheia e reduzir o intervalo na bateria.
+- Aceite: F11, maximização e saída desses estados atualizam o foco por eventos nativos; oculto continua sem leituras e não há polling novo.
+
+**Fase 16 — Fixação inteligente de posição**
+- Opção em Comportamento para encaixar ao soltar perto dos quatro cantos da tela.
+- Salvar a posição em pixels, mas também como monitor, coordenadas proporcionais e âncora de canto; reagir à mudança de tela/resolução pelo evento do Windows.
+- Aceite: ao mudar resolução, retirar um monitor ou trocar a área de trabalho, o widget permanece no mesmo canto ou posição relativa visível, sem polling.
 
 **Ideias futuras (fora do escopo atual)**
 - Mini gráfico (sparkline), disco e rede, perfis por monitor.
