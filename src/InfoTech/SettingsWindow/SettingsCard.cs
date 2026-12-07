@@ -26,7 +26,7 @@ internal sealed class SettingsCard : Panel
     {
         SetStyle(
             ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
-            | ControlStyles.ResizeRedraw,
+            | ControlStyles.ResizeRedraw | ControlStyles.Selectable,
             true);
 
         _glyph = glyph;
@@ -39,10 +39,14 @@ internal sealed class SettingsCard : Panel
         Height = description is null ? 60 : 72;
         Margin = new Padding(0, 0, 0, 4);
         Font = SettingsTheme.Body;
+        TabStop = _clickable;
+        AccessibleRole = _clickable ? AccessibleRole.PushButton : AccessibleRole.Grouping;
+        UpdateAccessibleText();
 
         if (action is not null)
         {
             action.BackColor = SettingsTheme.Card;
+            ApplyActionAccessibility(action, title, description);
             Controls.Add(action);
         }
 
@@ -61,6 +65,7 @@ internal sealed class SettingsCard : Panel
         set
         {
             _description = value;
+            UpdateAccessibleText();
             PerformLayout();
             Invalidate();
         }
@@ -74,6 +79,7 @@ internal sealed class SettingsCard : Panel
         set
         {
             _title = value;
+            UpdateAccessibleText();
             PerformLayout();
             Invalidate();
         }
@@ -87,6 +93,7 @@ internal sealed class SettingsCard : Panel
         set
         {
             _descriptionColor = value ? SettingsTheme.Warning : SettingsTheme.SubText;
+            UpdateAccessibleText();
             Invalidate();
         }
     }
@@ -99,6 +106,7 @@ internal sealed class SettingsCard : Panel
         set
         {
             _descriptionColor = value ? SettingsTheme.Accent : SettingsTheme.SubText;
+            UpdateAccessibleText();
             Invalidate();
         }
     }
@@ -136,6 +144,39 @@ internal sealed class SettingsCard : Panel
             _hover = false;
             Invalidate();
         }
+    }
+
+    protected override void OnClick(EventArgs e)
+    {
+        if (_clickable)
+        {
+            Focus();
+        }
+
+        base.OnClick(e);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (_clickable && e.KeyCode is Keys.Enter or Keys.Space)
+        {
+            OnClick(EventArgs.Empty);
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+        }
+    }
+
+    protected override void OnGotFocus(EventArgs e)
+    {
+        base.OnGotFocus(e);
+        Invalidate();
+    }
+
+    protected override void OnLostFocus(EventArgs e)
+    {
+        base.OnLostFocus(e);
+        Invalidate();
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -191,6 +232,11 @@ internal sealed class SettingsCard : Panel
                 SettingsTheme.Text,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
+
+        if (Focused && ShowFocusCues)
+        {
+            ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -LogicalToDeviceUnits(3), -LogicalToDeviceUnits(3)), SettingsTheme.Text, SettingsTheme.Card);
+        }
     }
 
     private static readonly TextFormatFlags SingleLineFlags =
@@ -240,4 +286,35 @@ internal sealed class SettingsCard : Panel
     }
 
     private readonly record struct TextLayout(int Left, int Width, int TitleHeight, int DescriptionHeight);
+
+    private void UpdateAccessibleText()
+    {
+        AccessibleName = _title;
+        string detail = string.IsNullOrWhiteSpace(_description) ? _title : _description;
+        if (_descriptionColor == SettingsTheme.Warning)
+        {
+            detail = "Atenção: " + detail;
+        }
+
+        AccessibleDescription = _clickable ? $"{detail}. Pressione Enter para abrir." : detail;
+    }
+
+    private static void ApplyActionAccessibility(Control action, string title, string? description)
+    {
+        string detail = string.IsNullOrWhiteSpace(description) ? title : description;
+        if (string.IsNullOrWhiteSpace(action.AccessibleName))
+        {
+            action.AccessibleName = title;
+        }
+
+        if (string.IsNullOrWhiteSpace(action.AccessibleDescription))
+        {
+            action.AccessibleDescription = detail;
+        }
+
+        foreach (Control child in action.Controls)
+        {
+            ApplyActionAccessibility(child, title, description);
+        }
+    }
 }

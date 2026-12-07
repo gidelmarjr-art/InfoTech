@@ -1,3 +1,4 @@
+using System;
 using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -11,6 +12,9 @@ internal sealed class NavItem : Control
     private readonly string _glyph;
     private bool _hover;
     private bool _selected;
+
+    /// <summary>Pedido de navegar para o item anterior (-1) ou posterior (+1) pelo teclado.</summary>
+    public event EventHandler<NavigationRequestedEventArgs>? NavigationRequested;
 
     public NavItem(string glyph, string text)
     {
@@ -26,6 +30,9 @@ internal sealed class NavItem : Control
         Font = SettingsTheme.Body;
         Cursor = Cursors.Hand;
         TabStop = true;
+        AccessibleRole = AccessibleRole.PageTab;
+        AccessibleName = text;
+        UpdateAccessibleDescription();
     }
 
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -35,6 +42,7 @@ internal sealed class NavItem : Control
         set
         {
             _selected = value;
+            UpdateAccessibleDescription();
             Invalidate();
         }
     }
@@ -59,7 +67,25 @@ internal sealed class NavItem : Control
         if (e.KeyCode is Keys.Enter or Keys.Space)
         {
             OnClick(e);
+            e.Handled = true;
+            e.SuppressKeyPress = true;
         }
+        else if (e.KeyCode is Keys.Up or Keys.Left)
+        {
+            NavigationRequested?.Invoke(this, new NavigationRequestedEventArgs(-1));
+            e.Handled = true;
+        }
+        else if (e.KeyCode is Keys.Down or Keys.Right)
+        {
+            NavigationRequested?.Invoke(this, new NavigationRequestedEventArgs(+1));
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnClick(System.EventArgs e)
+    {
+        Focus();
+        base.OnClick(e);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -103,5 +129,36 @@ internal sealed class NavItem : Control
             new Rectangle(textLeft, 0, Width - textLeft, Height),
             SettingsTheme.Text,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+
+        if (Focused && ShowFocusCues)
+        {
+            ControlPaint.DrawFocusRectangle(g, ClientRectangle, SettingsTheme.Text, SettingsTheme.Window);
+        }
     }
+
+    protected override void OnGotFocus(System.EventArgs e)
+    {
+        base.OnGotFocus(e);
+        Invalidate();
+    }
+
+    protected override void OnLostFocus(System.EventArgs e)
+    {
+        base.OnLostFocus(e);
+        Invalidate();
+    }
+
+    private void UpdateAccessibleDescription()
+    {
+        AccessibleDescription = _selected
+            ? $"Seção {Text} selecionada"
+            : $"Abrir seção {Text}";
+    }
+}
+
+internal sealed class NavigationRequestedEventArgs : EventArgs
+{
+    public NavigationRequestedEventArgs(int direction) => Direction = direction;
+
+    public int Direction { get; }
 }

@@ -27,6 +27,7 @@ internal abstract class SettingsPage : FlowLayoutPanel
         FlowDirection = FlowDirection.TopDown;
         WrapContents = false;
         AutoScroll = true;
+        TabStop = false;
         HorizontalScroll.Enabled = false;
         BackColor = SettingsTheme.Window;
         // Respiro generoso nas bordas (pedido do usuário em 28/11/2026).
@@ -48,6 +49,7 @@ internal abstract class SettingsPage : FlowLayoutPanel
             Height = 60,
             TextAlign = ContentAlignment.MiddleLeft,
             Margin = new Padding(0, 0, 0, 8),
+            TabStop = false,
         });
 
         Controls.Add(_bottomSpacer);
@@ -81,7 +83,8 @@ internal abstract class SettingsPage : FlowLayoutPanel
     protected override void OnControlAdded(ControlEventArgs e)
     {
         base.OnControlAdded(e);
-        e.Control!.Width = ContentWidth() - e.Control.Margin.Horizontal;
+        e.Control!.TabIndex = Controls.Count;
+        e.Control.Width = ContentWidth() - e.Control.Margin.Horizontal;
 
         // _bottomSpacer ainda é nulo enquanto o título é adicionado no construtor.
         if (_bottomSpacer is not null && e.Control != _bottomSpacer && Controls.Contains(_bottomSpacer))
@@ -217,6 +220,7 @@ internal abstract class SettingsPage : FlowLayoutPanel
             Margin = Padding.Empty,
             Padding = Padding.Empty,
             BackColor = SettingsTheme.Card,
+            TabStop = false,
         };
 
         foreach (Control control in controls)
