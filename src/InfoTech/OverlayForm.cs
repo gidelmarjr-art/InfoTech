@@ -451,17 +451,18 @@ internal sealed class OverlayForm : Form
         }
 
         bool profileChanged = !string.Equals(loaded.ActiveDisplayProfile, _settings.ActiveDisplayProfile, StringComparison.Ordinal);
+        bool importedSettings = !string.Equals(loaded.ImportToken, _settings.ImportToken, StringComparison.Ordinal);
         bool smartPositioningChanged = loaded.SmartPositioningEnabled != _settings.SmartPositioningEnabled;
         bool positionContextChanged = false;
         // A posição pertence ao widget, exceto quando a troca de perfil pediu explicitamente a
         // posição armazenada no novo perfil.
-        if (!profileChanged)
+        if (!profileChanged && !importedSettings)
         {
             loaded.WindowX = Left;
             loaded.WindowY = Top;
         }
         _settings = loaded;
-        if (!profileChanged)
+        if (!profileChanged && !importedSettings)
         {
             positionContextChanged = CaptureCurrentPosition(snapToCorner: false);
         }
@@ -475,7 +476,7 @@ internal sealed class OverlayForm : Form
         }
 
         ApplyRendererSettings();
-        if (profileChanged)
+        if (profileChanged || importedSettings)
         {
             Location = ResolveStartLocation();
         }

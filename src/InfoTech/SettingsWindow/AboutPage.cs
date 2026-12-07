@@ -64,6 +64,14 @@ internal sealed class AboutPage : SettingsPage
         AddCard(FluentIcons.Folder, "Arquivo de configurações", SettingsStore.FilePath,
             CreateButton("Abrir pasta", () => OpenShell(SettingsStore.DirectoryPath)));
 
+        AddSection("Backup das configurações");
+        AddCard(FluentIcons.Save, "Exportar configurações",
+            "Salva perfis, métricas, aparência e posição em um arquivo JSON escolhido por você.",
+            CreateButton("Exportar", ExportSettings));
+        AddCard(FluentIcons.Folder, "Importar configurações",
+            "Restaura um backup válido imediatamente. A inicialização com o Windows é mantida por segurança.",
+            CreateButton("Importar", ImportSettings));
+
         AddSection("Leveza");
         AddCard(FluentIcons.Memory, "Esta janela roda em um processo separado",
             "Ao fechar, ela encerra por completo e não aumenta a memória do widget.");
@@ -121,6 +129,76 @@ internal sealed class AboutPage : SettingsPage
     private async void CheckForUpdates()
     {
         await UpdateDialog.ShowAsync(this);
+    }
+
+    private void ExportSettings()
+    {
+        using var dialog = new SaveFileDialog
+        {
+            Title = "Exportar configurações do InfoTech",
+            Filter = "Arquivo de configurações do InfoTech (*.json)|*.json",
+            DefaultExt = "json",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = $"InfoTech-configuracoes-{DateTime.Now:yyyy-MM-dd}.json",
+        };
+
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        if (SettingsStore.TryExport(dialog.FileName, Session.Settings))
+        {
+            MessageBox.Show(this, "Backup exportado com sucesso.", "InfoTech", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        MessageBox.Show(this, "Não foi possível exportar o arquivo escolhido.", "InfoTech", MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
+
+    private void ImportSettings()
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Title = "Importar configurações do InfoTech",
+            Filter = "Arquivo de configurações do InfoTech (*.json)|*.json",
+            DefaultExt = "json",
+            CheckFileExists = true,
+            CheckPathExists = true,
+            Multiselect = false,
+        };
+
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        if (!SettingsStore.TryImport(dialog.FileName, out AppSettings imported))
+        {
+            MessageBox.Show(this, "O arquivo não é um backup válido do InfoTech.", "InfoTech", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
+        DialogResult confirmation = MessageBox.Show(
+            this,
+            "Substituir as preferências atuais pelas configurações do backup?\n\nA inicialização com o Windows será mantida como está.",
+            "Importar configurações",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2);
+        if (confirmation != DialogResult.Yes)
+        {
+            return;
+        }
+
+        if (Session.Import(imported))
+        {
+            MessageBox.Show(this, "Configurações restauradas. O widget foi atualizado.", "InfoTech", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        MessageBox.Show(this, "Não foi possível salvar as configurações importadas.", "InfoTech", MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 
     private static void OpenShell(string target)

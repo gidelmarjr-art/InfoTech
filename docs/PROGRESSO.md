@@ -4,8 +4,8 @@ Memória compartilhada entre Claude, Codex e o usuário. **Todo agente deve ler 
 
 ## Estado atual
 
-- Fase atual: **Fase 16 — Fixação inteligente de posição**.
-- Última fase concluída: **Fase 15 — Modo foco e economia**
+- Fase atual: **Fase 17 — Exportar e importar configurações**.
+- Última fase concluída: **Fase 16 — Fixação inteligente de posição**
 - Branch principal: `main`
 
 ## Em andamento
@@ -14,7 +14,7 @@ Liste aqui o que cada agente está fazendo agora, para evitar que dois mexam nos
 
 | Agente | Branch | Tarefa | Arquivos que está editando |
 |---|---|---|---|
-| Codex | `codex/fixacao-inteligente` | Fixação inteligente de posição | `OverlayForm`, `Settings`, Comportamento e testes |
+| Codex | `codex/importar-exportar-configuracoes` | Fase 17 implementada; aguarda validação manual e medição | `Settings`, `OverlayForm`, Sobre, testes e documentação |
 
 ## Próximos passos
 
@@ -76,6 +76,8 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 ## Registro de trabalho
 
 Formato: `data — agente — o que mudou — o que falta`. Entradas mais recentes no topo.
+
+- 07/12/2026 — Codex — Fase 17 implementada na branch `codex/importar-exportar-configuracoes`: a seção **Sobre** ganhou ações manuais de exportar e importar configurações. O backup é um JSON versionado que guarda perfis, métricas, aparência e posição; a importação valida formato e versão antes de confirmar a substituição. Ao restaurar, o widget recebe a alteração pelo `settings.json` e aplica também a posição do perfil importado. As opções de inicialização com o Windows são preservadas, pois afetam o sistema e continuam exigindo ação explícita em Comportamento. Não foram criados polling, processo, rede, telemetria ou dependências. Incluídos testes unitários do envelope de backup. Build individual Release de `InfoTech` e `InfoTech.Tests`: 0 avisos, 0 erros. `dotnet test` detecta a DLL, mas o runner não devolve resultado neste ambiente; falta validar manualmente exportação, cancelamento, backup inválido, restauração e medição de memória privada do widget.
 
 - 07/12/2026 — Codex — Fase 16 implementada na branch `codex/fixacao-inteligente`: Comportamento ganhou a opção opt-in **Fixação inteligente de posição**. Ao soltar o widget perto de um dos quatro cantos, ele encaixa com margem constante; a posição continua sendo salva em pixels para compatibilidade e também registra monitor, proporção e âncora. Ao Windows avisar mudança de tela, monitor ou resolução, o widget restaura o mesmo canto ou a mesma posição proporcional; se o monitor não existir mais, usa o principal. Não há polling, processo, dependência ou leitura de sensor adicional. Incluídos testes unitários dos cálculos de proporção e encaixe. Build Release do app e dos testes: 0 avisos, 0 erros. Falta validação manual com redimensionamento, segundo monitor e medição de memória privada do widget.
 

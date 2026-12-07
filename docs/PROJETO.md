@@ -57,6 +57,7 @@ O projeto é de **uso pessoal e de portfólio** do autor.
 | RF-26 | O menu de contexto do widget e da bandeja oferece atalhos rápidos de aparência para tema, opacidade e layout, aplicados imediatamente e persistidos no perfil Personalizado. |
 | RF-27 | O modo foco oculta automaticamente o widget quando outro aplicativo ocupa toda a tela e o restaura ao sair; o modo economia reduz o intervalo na bateria e mantém as leituras pausadas quando oculto. |
 | RF-28 | Em **Comportamento**, a fixação inteligente de posição pode encaixar o widget nos cantos e preservar sua posição relativa ao monitor quando a resolução ou os monitores mudam. |
+| RF-29 | Em **Sobre**, o usuário pode exportar manualmente perfis e preferências para um JSON versionado e importar um backup validado. A restauração atualiza o widget pelo `settings.json`, sem sincronização automática, telemetria ou alteração silenciosa da inicialização do Windows. |
 
 ## 4. Requisitos não funcionais
 
@@ -102,6 +103,7 @@ Os valores abaixo são **metas de projeto**, a serem medidas (seção 14), não 
 | D-21 | **Aparência rápida no menu compartilhado**: tema, opacidade e layout são submenus do mesmo ContextMenuStrip usado pelo widget e pela bandeja; cada ação aplica o renderizador e grava o perfil Personalizado | Não cria janela nem processo; reaproveita menu e persistência existentes | Duplicar menus; alterar presets prontos diretamente |
 | D-22 | **Foco e economia por eventos do Windows**: o modo foco usa `EVENT_SYSTEM_FOREGROUND` e `EVENT_OBJECT_LOCATIONCHANGE` para reconhecer, sem consulta periódica, a janela ativa ao trocar de aplicativo, maximizar ou entrar/sair de tela cheia; economia reage a `SystemEvents.PowerModeChanged` e à visibilidade | Mantém CPU baixa: oculto continua sem leituras e na bateria usa no mínimo 3 s | Polling de janelas, energia ou bateria; serviço separado |
 | D-23 | **Fixação inteligente por contexto de monitor**: quando ativada, a posição ainda é gravada em pixels para compatibilidade, mas também guarda o monitor, coordenadas proporcionais e a âncora de canto. O widget usa `SystemEvents.DisplaySettingsChanged` para reposicionar-se diante de resolução ou monitor alterado | Preserva a intenção visual sem consulta periódica, sem processo nem dependência; arquivos antigos continuam usando a posição absoluta existente | Polling de monitores; alterar a posição enquanto o widget está oculto; depender de APIs de terceiros |
+| D-24 | **Backup manual versionado**: exportar cria um envelope JSON com formato e versão; importar valida integralmente o arquivo antes de substituir as preferências e preserva as opções de inicialização do Windows | Permite portabilidade e recuperação sem serviço, sincronização, telemetria ou alteração implícita de uma configuração externa ao app | Importar JSON arbitrário sem validação; copiar automaticamente arquivos; restaurar tarefas agendadas ou chave Run sem consentimento explícito |
 
 > Pontos que **precisam ser validados na prática** antes de dar como certos: (a) se `GetSystemTimes` fica próximo o suficiente do número do Gerenciador de Tarefas, que usa outro cálculo; (b) quais sensores de GPU a LHM entrega no notebook do usuário (principalmente GPU integrada); (c) se o uso de GPU pelos contadores "GPU Engine" do Windows é leve o bastante para dispensar a LHM quando só o GPU % estiver ligado (decisão D-03 depende disso); (d) ~~o resultado do teste de runtime da D-09~~ (feito em 28/11/2026: .NET 10).
 
@@ -329,6 +331,11 @@ Cada fase só termina quando todos os critérios de aceite forem atendidos.
 - Opção em Comportamento para encaixar ao soltar perto dos quatro cantos da tela.
 - Salvar a posição em pixels, mas também como monitor, coordenadas proporcionais e âncora de canto; reagir à mudança de tela/resolução pelo evento do Windows.
 - Aceite: ao mudar resolução, retirar um monitor ou trocar a área de trabalho, o widget permanece no mesmo canto ou posição relativa visível, sem polling.
+
+**Fase 17 — Exportar e importar configurações**
+- Ações manuais em Sobre para salvar ou restaurar perfis, métricas, aparência e posição em JSON versionado.
+- Validar o backup integralmente antes de substituir a configuração e manter a inicialização do Windows como está.
+- Aceite: o widget se atualiza pelo `settings.json` já observado, sem sincronização automática, telemetria, timer ou processo novo.
 
 **Ideias futuras (fora do escopo atual)**
 - Mini gráfico (sparkline), disco e rede, perfis por monitor.

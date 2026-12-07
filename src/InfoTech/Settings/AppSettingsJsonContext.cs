@@ -15,6 +15,7 @@ namespace InfoTech.Settings;
     AllowTrailingCommas = true)]
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(DisplayProfile))]
+[JsonSerializable(typeof(SettingsTransferFile))]
 internal sealed partial class AppSettingsJsonContext : JsonSerializerContext
 {
 }

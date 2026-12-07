@@ -91,6 +91,34 @@ internal sealed class SettingsSession : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Substitui a sessão pelo backup já validado e grava de uma vez. As opções de inicialização
+    /// permanecem sob controle explícito da tela de Comportamento, pois elas alteram o Windows.
+    /// </summary>
+    public bool Import(AppSettings imported)
+    {
+        Flush();
+
+        AppSettings previous = Settings.Clone();
+        imported.StartWithWindows = Settings.StartWithWindows;
+        imported.StartElevated = Settings.StartElevated;
+        imported.ImportToken = Guid.NewGuid().ToString("N");
+        imported.Normalize();
+        Settings.CopyFrom(imported);
+
+        if (!SettingsStore.Save(Settings))
+        {
+            Settings.CopyFrom(previous);
+            return false;
+        }
+
+        _lastSaved = Settings.Clone();
+        DisplayProfileListChanged?.Invoke();
+        DisplayProfileChanged?.Invoke();
+        Changed?.Invoke();
+        return true;
+    }
+
     public void Flush()
     {
         if (_saveTimer.Enabled)
