@@ -219,7 +219,7 @@ internal sealed class SettingsForm : Form
         AppearanceSection => new AppearancePage(_session),
         BehaviorSection => new BehaviorPage(_session),
         HistorySection => new HistoryPage(_session),
-        AboutSection => new AboutPage(_session),
+        AboutSection => new AboutPage(_session, Navigate),
         _ => new HomePage(_session, Navigate),
     };
 }

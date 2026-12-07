@@ -13,7 +13,11 @@ namespace InfoTech.SettingsWindow;
 /// <summary>Sobre: versão, arquivo de configurações, requisitos da temperatura da CPU e bibliotecas.</summary>
 internal sealed class AboutPage : SettingsPage
 {
-    public AboutPage(SettingsSession session)
+    private readonly SettingsCard[] _diagnosticCards;
+    private readonly SettingsCard _pawnIoCard;
+    private readonly bool _pawnIoInstalled;
+
+    public AboutPage(SettingsSession session, Action<int> navigate)
         : base("Sobre", session)
     {
         Version? version = Assembly.GetExecutingAssembly().GetName().Version;
@@ -26,16 +30,35 @@ internal sealed class AboutPage : SettingsPage
         AddCard(FluentIcons.Update, "Verificar atualizações", "Consulta o GitHub somente quando você clicar.",
             CreateButton("Verificar agora", CheckForUpdates));
 
-        AddSection("Temperatura da CPU");
-        bool pawnIo = CpuTemperatureSupport.IsPawnIoInstalled();
-        SettingsCard tempCard = AddCard(
+        AddSection("Diagnóstico de sensores");
+        AddCard(
+            FluentIcons.Info,
+            "Leituras e ações",
+            "Explica os pré-requisitos de cada métrica sem iniciar sensores extras ou carregar a biblioteca de hardware.",
+            CreateButton("Abrir Métricas", () => navigate(SettingsForm.MetricsSection)));
+
+        _pawnIoInstalled = CpuTemperatureSupport.IsPawnIoInstalled();
+        _diagnosticCards =
+        [
+            AddCard(FluentIcons.Processing, string.Empty, string.Empty),
+            AddCard(FluentIcons.Gpu, string.Empty, string.Empty),
+            AddCard(FluentIcons.Memory, string.Empty, string.Empty),
+            AddCard(FluentIcons.Thermometer, string.Empty, string.Empty),
+            AddCard(FluentIcons.Thermometer, string.Empty, string.Empty),
+        ];
+
+        AddSection("Driver da temperatura da CPU");
+        _pawnIoCard = AddCard(
             FluentIcons.Thermometer,
-            pawnIo ? "Driver PawnIO instalado" : "Driver PawnIO não instalado",
-            pawnIo
+            _pawnIoInstalled ? "Driver PawnIO instalado" : "Driver PawnIO não instalado",
+            _pawnIoInstalled
                 ? "Use \"Reiniciar como administrador\" no menu da bandeja."
                 : "Sem ele, nenhum app consegue ler a temperatura da CPU.",
             CreateButton("Abrir site do PawnIO", () => OpenShell(CpuTemperatureSupport.PawnIoUrl)));
-        tempCard.DescriptionIsWarning = !pawnIo;
+        _pawnIoCard.DescriptionIsWarning = !_pawnIoInstalled;
+
+        session.Changed += RefreshSensorDiagnostics;
+        RefreshSensorDiagnostics();
 
         AddSection("Arquivos");
         AddCard(FluentIcons.Folder, "Arquivo de configurações", SettingsStore.FilePath,
@@ -46,6 +69,39 @@ internal sealed class AboutPage : SettingsPage
             "Ao fechar, ela encerra por completo e não aumenta a memória do widget.");
         AddCard(FluentIcons.Chart, "LibreHardwareMonitorLib (MPL-2.0)",
             "Usada só para temperaturas e carregada apenas quando alguma temperatura está ligada.");
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            Session.Changed -= RefreshSensorDiagnostics;
+        }
+
+        base.Dispose(disposing);
+    }
+
+    private void RefreshSensorDiagnostics()
+    {
+        string[] ids =
+        [
+            MetricIds.CpuUsage,
+            MetricIds.GpuUsage,
+            MetricIds.RamUsage,
+            MetricIds.CpuTemp,
+            MetricIds.GpuTemp,
+        ];
+
+        for (int index = 0; index < ids.Length; index++)
+        {
+            MetricSetting? metric = Session.Settings.Metrics.Find(candidate => candidate.Id == ids[index]);
+            SensorDiagnostic diagnostic = SensorDiagnostics.Describe(ids[index], metric?.Enabled == true, _pawnIoInstalled);
+            SettingsCard card = _diagnosticCards[index];
+            card.Title = diagnostic.Title;
+            card.Description = diagnostic.Description;
+            card.DescriptionIsWarning = diagnostic.IsWarning;
+            card.PerformLayout();
+        }
     }
 
     private static Button CreateButton(string text, Action onClick)
