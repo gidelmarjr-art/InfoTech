@@ -26,6 +26,7 @@ internal sealed class TrayController : IDisposable
     private readonly ToolStripMenuItem _clickThroughItem;
     private readonly ToolStripMenuItem _topMostItem;
     private readonly ToolStripMenuItem _profilesItem;
+    private readonly ToolStripMenuItem _appearanceItem;
     private readonly NotifyIcon _icon;
     private readonly Icon _appIcon;
 
@@ -44,6 +45,13 @@ internal sealed class TrayController : IDisposable
             DropDownDirection = ToolStripDropDownDirection.Right,
         };
         _profilesItem.DropDownOpening += OnProfilesDropDownOpening;
+        _appearanceItem = new ToolStripMenuItem("Aparência rápida")
+        {
+            Tag = FluentIcons.Color,
+            Padding = new Padding(36, 5, 12, 5),
+            DropDownDirection = ToolStripDropDownDirection.Right,
+        };
+        _appearanceItem.DropDownOpening += (_, _) => UpdateAppearanceMenu();
 
         _menu = new ContextMenuStrip
         {
@@ -64,6 +72,7 @@ internal sealed class TrayController : IDisposable
         _menu.Items.Add(_clickThroughItem);
         _menu.Items.Add(_topMostItem);
         _menu.Items.Add(_profilesItem);
+        _menu.Items.Add(_appearanceItem);
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add(CreateItem("Histórico recente", FluentIcons.Chart, ShowHistorySummary));
         _menu.Items.Add(CreateItem("Configurações", FluentIcons.Settings, OpenSettings));
@@ -104,6 +113,7 @@ internal sealed class TrayController : IDisposable
     {
         _menu.Closed -= OnMenuClosed;
         _profilesItem.DropDownOpening -= OnProfilesDropDownOpening;
+        _appearanceItem.DropDownOpening -= (_, _) => UpdateAppearanceMenu();
         _icon.MouseClick -= OnIconMouseClick;
         _icon.MouseDown -= OnIconMouseDown;
         _overlay.SetTemperatureAlertSink(null);
@@ -148,6 +158,7 @@ internal sealed class TrayController : IDisposable
         _clickThroughItem.Checked = _overlay.ClickThrough;
         _topMostItem.Checked = _overlay.AlwaysOnTop;
         UpdateProfilesMenu();
+        UpdateAppearanceMenu();
     }
 
     private void OnMenuClosed(object? sender, ToolStripDropDownClosedEventArgs e) => _overlay.SetContextMenuOpen(false);
@@ -232,6 +243,30 @@ internal sealed class TrayController : IDisposable
             };
             _profilesItem.DropDownItems.Add(item);
         }
+    }
+
+    private void UpdateAppearanceMenu()
+    {
+        _appearanceItem.DropDownItems.Clear();
+        AddAppearanceGroup("Tema", [("Conforme o sistema", "system"), ("Escuro", "dark"), ("Claro", "light")], _overlay.AppearanceTheme,
+            value => _overlay.UpdateAppearance(settings => settings.Theme = value));
+        _appearanceItem.DropDownItems.Add(new ToolStripSeparator());
+        AddAppearanceGroup("Opacidade", [("100%", "1"), ("85%", "0.85"), ("70%", "0.70")], _overlay.AppearanceOpacity.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+            value => _overlay.UpdateAppearance(settings => settings.Opacity = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture)));
+        _appearanceItem.DropDownItems.Add(new ToolStripSeparator());
+        AddAppearanceGroup("Layout", [("Horizontal", "horizontal"), ("Vertical", "vertical")], _overlay.AppearanceLayout,
+            value => _overlay.UpdateAppearance(settings => settings.Layout = value));
+    }
+
+    private void AddAppearanceGroup(string name, (string Text, string Value)[] choices, string current, Action<string> select)
+    {
+        var group = new ToolStripMenuItem(name);
+        foreach ((string text, string value) in choices)
+        {
+            string selected = value;
+            group.DropDownItems.Add(new ToolStripMenuItem(text, null, (_, _) => select(selected)) { Checked = selected == current });
+        }
+        _appearanceItem.DropDownItems.Add(group);
     }
 
     /// <summary>Atualiza o submenu nativo imediatamente antes de ele ser mostrado.</summary>

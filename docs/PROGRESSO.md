@@ -4,8 +4,8 @@ Memória compartilhada entre Claude, Codex e o usuário. **Todo agente deve ler 
 
 ## Estado atual
 
-- Fase atual: **Fase 13 — Atalho global configurável**.
-- Última fase concluída: **Fase 12 — Diagnóstico de sensores**
+- Fase atual: **Fase 14 — Atalhos rápidos de aparência**.
+- Última fase concluída: **Fase 13 — Atalho global configurável**
 - Branch principal: `main`
 
 ## Em andamento
@@ -14,7 +14,7 @@ Liste aqui o que cada agente está fazendo agora, para evitar que dois mexam nos
 
 | Agente | Branch | Tarefa | Arquivos que está editando |
 |---|---|---|---|
-| — | — | Nenhuma tarefa em andamento registrada | — |
+| Codex | `codex/atalhos-aparencia` | Atalhos rápidos de aparência | `OverlayForm`, `TrayController` e documentação |
 
 ## Próximos passos
 
@@ -76,6 +76,8 @@ Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui 
 ## Registro de trabalho
 
 Formato: `data — agente — o que mudou — o que falta`. Entradas mais recentes no topo.
+
+- 07/12/2026 — Codex — Fase 14 implementada na branch `codex/atalhos-aparencia`: o menu compartilhado do widget e da bandeja ganhou o submenu **Aparência rápida**, com tema (sistema/escuro/claro), opacidade (100/85/70%) e layout (horizontal/vertical). Cada escolha atualiza o renderizador imediatamente, preserva o ponto atual do widget, ativa Personalizado conforme o fluxo de perfis e grava pelo settings.json já observado pelo processo temporário de Configurações. Build Release do app e dos testes: 0 avisos, 0 erros. Falta validação manual pelos dois pontos de abertura e medição de memória privada do widget.
 
 - 07/12/2026 — Codex — Fase 13 implementada na branch `codex/atalho-global`: Comportamento ganhou ativação opt-in e seleção de combinação para mostrar/ocultar o widget com outro aplicativo em foco. O widget usa `RegisterHotKey`/`WM_HOTKEY` com `MOD_NOREPEAT`, sem hook global, timer, polling, thread ou dependência. A preferência é salva no settings.json, recarregada pelo watcher existente e o registro é liberado no encerramento. Incluídos testes de parse/formatação da combinação. Build Release do app e dos testes: 0 avisos, 0 erros. Falta validação manual no Windows da ativação, troca de combinação e conflito com outro programa, além da medição de memória privada do widget.
 

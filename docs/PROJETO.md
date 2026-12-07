@@ -54,6 +54,7 @@ O projeto é de **uso pessoal e de portfólio** do autor.
 | RF-23 | O widget mantém em memória um histórico circular de, no máximo, cinco minutos e mostra, pelo menu da bandeja ou pela aba **Histórico** de Configurações, mínimos, máximos e médias recentes de CPU, GPU, RAM e temperaturas disponíveis. O diálogo se atualiza somente quando a leitura existente chega. O histórico não gera gráficos, arquivos, polling ou canal residente entre processos e é limpo ao encerrar o widget. |
 | RF-24 | Em **Sobre**, o diagnóstico de sensores explica os pré-requisitos das leituras de CPU, RAM, GPU e temperaturas conforme as métricas selecionadas, indicando ações como ativar a métrica, instalar o PawnIO, executar como administrador ou atualizar o driver. O diagnóstico não inicia sensores adicionais. |
 | RF-25 | Em **Comportamento**, o usuário pode ativar e escolher um atalho global para mostrar ou ocultar o widget, inclusive com outro aplicativo em foco. |
+| RF-26 | O menu de contexto do widget e da bandeja oferece atalhos rápidos de aparência para tema, opacidade e layout, aplicados imediatamente e persistidos no perfil Personalizado. |
 
 ## 4. Requisitos não funcionais
 
@@ -96,6 +97,7 @@ Os valores abaixo são **metas de projeto**, a serem medidas (seção 14), não 
 | D-18 | **Histórico recente circular e efêmero no processo do widget**: cada `SensorSnapshot` já entregue à interface é copiado para um array fixo de structs, dimensionado para até cinco minutos no intervalo configurado. A bandeja abre um diálogo temporário com mínimo, máximo e média, atualizado pelo próprio snapshot; a aba **Histórico** de Configurações exibe a cobertura e envia uma mensagem pontual para abrir esse diálogo no widget. O buffer é limpo ao encerrar | Não cria leitura extra, timer, gráfico, arquivo nem canal residente entre os processos; o custo residente é fixo e pequeno | Histórico em disco; gráficos contínuos; processo ou canal de comunicação adicional para a janela de Configurações |
 | D-19 | **Diagnóstico estático de sensores em Sobre**: a janela temporária de Configurações combina apenas a métrica salva com uma consulta pontual ao registro do PawnIO para explicar a disponibilidade e a ação necessária. Não tenta consultar o processo do widget nem iniciar CPU/GPU/LHM | Mantém a arquitetura de dois processos sem IPC residente e não aumenta memória ou trabalho do widget | Fazer leitura extra de hardware no painel; carregar LHM só para diagnóstico; comunicar snapshots entre processos |
 | D-20 | **Atalho global por RegisterHotKey**: o widget registra a combinação escolhida no handle já existente e recebe `WM_HOTKEY`; a configuração fica desligada por padrão e é recarregada pelo settings.json | Não exige hook global, polling, thread nem dependência; `MOD_NOREPEAT` evita alternâncias repetidas ao segurar a tecla | Gancho de teclado de baixo nível; timer para consultar teclas |
+| D-21 | **Aparência rápida no menu compartilhado**: tema, opacidade e layout são submenus do mesmo ContextMenuStrip usado pelo widget e pela bandeja; cada ação aplica o renderizador e grava o perfil Personalizado | Não cria janela nem processo; reaproveita menu e persistência existentes | Duplicar menus; alterar presets prontos diretamente |
 
 > Pontos que **precisam ser validados na prática** antes de dar como certos: (a) se `GetSystemTimes` fica próximo o suficiente do número do Gerenciador de Tarefas, que usa outro cálculo; (b) quais sensores de GPU a LHM entrega no notebook do usuário (principalmente GPU integrada); (c) se o uso de GPU pelos contadores "GPU Engine" do Windows é leve o bastante para dispensar a LHM quando só o GPU % estiver ligado (decisão D-03 depende disso); (d) ~~o resultado do teste de runtime da D-09~~ (feito em 28/11/2026: .NET 10).
 
@@ -310,6 +312,10 @@ Cada fase só termina quando todos os critérios de aceite forem atendidos.
 **Fase 13 — Atalho global configurável**
 - Ativação e seleção de combinação em Comportamento; mostra/oculta o widget pelo Windows mesmo com outro app em foco.
 - Aceite: sem hook, polling ou thread adicional; o registro é liberado ao fechar e acompanha alterações no settings.json.
+
+**Fase 14 — Atalhos rápidos de aparência**
+- Submenu compartilhado entre widget e bandeja para alternar tema, opacidade e layout sem abrir Configurações.
+- Aceite: a alteração é imediata, persistida no perfil Personalizado e não cria processo, timer ou dependência.
 
 **Ideias futuras (fora do escopo atual)**
 - Mini gráfico (sparkline), disco e rede, perfis por monitor.
