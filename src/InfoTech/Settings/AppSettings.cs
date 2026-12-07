@@ -60,6 +60,8 @@ internal sealed class AppSettings
     public string SettingsWindowTheme { get; set; } = "system";
 
     public int UpdateIntervalMs { get; set; } = MinUpdateIntervalMs;
+    public bool GlobalShortcutEnabled { get; set; }
+    public string GlobalShortcut { get; set; } = GlobalShortcutCombination.DefaultText;
 
     /// <summary>Nome do perfil visual aplicado no widget.</summary>
     public string ActiveDisplayProfile { get; set; } = "Padrão";
@@ -117,6 +119,8 @@ internal sealed class AppSettings
         AlwaysOnTop = source.AlwaysOnTop;
         SettingsWindowTheme = source.SettingsWindowTheme;
         UpdateIntervalMs = source.UpdateIntervalMs;
+        GlobalShortcutEnabled = source.GlobalShortcutEnabled;
+        GlobalShortcut = source.GlobalShortcut;
         ActiveDisplayProfile = source.ActiveDisplayProfile;
         LastVisibleDisplayProfile = source.LastVisibleDisplayProfile;
         DisplayProfiles = CloneProfiles(source.DisplayProfiles);
@@ -179,6 +183,7 @@ internal sealed class AppSettings
         AccentColor ??= "#4CC2FF";
         TemperatureUnit ??= "C";
         SettingsWindowTheme ??= "system";
+        if (!GlobalShortcutCombination.TryParse(GlobalShortcut, out _)) GlobalShortcut = GlobalShortcutCombination.DefaultText;
         bool profilesChanged = NormalizeDisplayProfiles();
         NormalizeLastVisibleProfile();
         if (profilesChanged)

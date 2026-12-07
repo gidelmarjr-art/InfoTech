@@ -38,8 +38,14 @@ internal static class NativeMethods
     internal const int WM_RBUTTONDOWN = 0x0204;
     internal const int WM_MBUTTONDOWN = 0x0207;
     internal const int WM_XBUTTONDOWN = 0x020B;
+    internal const int WM_HOTKEY = 0x0312;
     internal const int WH_MOUSE_LL = 14;
     internal const uint MSGFLT_ALLOW = 1;
+    internal const uint MOD_ALT = 0x0001;
+    internal const uint MOD_CONTROL = 0x0002;
+    internal const uint MOD_SHIFT = 0x0004;
+    internal const uint MOD_WIN = 0x0008;
+    internal const uint MOD_NOREPEAT = 0x4000;
     internal const int DWMWCP_ROUNDSMALL = 3;
     internal const int DWMWA_BORDER_COLOR = 34;
     internal const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
@@ -179,6 +185,14 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool ChangeWindowMessageFilterEx(nint hWnd, uint msg, uint action, nint changeFilterStruct);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool RegisterHotKey(nint hWnd, int id, uint modifiers, uint virtualKey);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool UnregisterHotKey(nint hWnd, int id);
 
     [DllImport("pdh.dll", CharSet = CharSet.Unicode, EntryPoint = "PdhOpenQueryW")]
     internal static extern uint PdhOpenQuery(string? dataSource, nint userData, out nint query);
