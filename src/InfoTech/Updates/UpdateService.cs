@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 
 namespace InfoTech.Updates;
 
@@ -14,15 +15,28 @@ namespace InfoTech.Updates;
 internal static class UpdateService
 {
     private const string LatestReleaseUrl = "https://api.github.com/repos/gidelmarjr-art/InfoTech/releases/latest";
+    private const string ReleaseFeedUrl = "https://github.com/gidelmarjr-art/InfoTech/releases.atom";
+    private const string FeedNotes = "Consulte a página da Release para ver as novidades e os arquivos disponíveis.";
     private static readonly HttpClient Client = CreateClient();
 
-    public static async Task<UpdateCheckResult> CheckAsync(CancellationToken cancellationToken)
-        => await CheckAsync(Client, new Uri(LatestReleaseUrl), cancellationToken).ConfigureAwait(false);
+    public static Task<UpdateCheckResult> CheckAsync(CancellationToken cancellationToken)
+        => CheckAsync(Client, new Uri(LatestReleaseUrl), new Uri(ReleaseFeedUrl), cancellationToken);
 
     /// <summary>Ponto interno para a suíte de auditoria simular a resposta da API sem acessar a rede.</summary>
     internal static async Task<UpdateCheckResult> CheckAsync(
         HttpClient client,
         Uri latestReleaseUrl,
+        CancellationToken cancellationToken)
+        => await CheckAsync(client, latestReleaseUrl, null, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
+    /// Permite testar o fallback do feed sem acessar a rede. O feed só é usado quando a API pública
+    /// do GitHub informa limite excedido; assim a consulta manual continua leve e sem credenciais.
+    /// </summary>
+    internal static async Task<UpdateCheckResult> CheckAsync(
+        HttpClient client,
+        Uri latestReleaseUrl,
+        Uri? releaseFeedUrl,
         CancellationToken cancellationToken)
     {
         try
@@ -40,6 +54,11 @@ internal static class UpdateService
 
             if (!response.IsSuccessStatusCode)
             {
+                if (IsRateLimitExceeded(response) && releaseFeedUrl is not null)
+                {
+                    return await CheckFeedAsync(client, releaseFeedUrl, cancellationToken).ConfigureAwait(false);
+                }
+
                 return new UpdateCheckResult(UpdateCheckStatus.Failed, null);
             }
 
@@ -62,6 +81,47 @@ internal static class UpdateService
             return new UpdateCheckResult(UpdateCheckStatus.Failed, null);
         }
         catch (JsonException)
+        {
+            return new UpdateCheckResult(UpdateCheckStatus.Failed, null);
+        }
+    }
+
+    private static async Task<UpdateCheckResult> CheckFeedAsync(
+        HttpClient client,
+        Uri releaseFeedUrl,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, releaseFeedUrl);
+            using HttpResponseMessage response = await client.SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                return new UpdateCheckResult(UpdateCheckStatus.Failed, null);
+            }
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            XDocument document = await XDocument.LoadAsync(stream, LoadOptions.None, cancellationToken).ConfigureAwait(false);
+            if (!TryReadFeedRelease(document, out UpdateRelease? release))
+            {
+                return new UpdateCheckResult(UpdateCheckStatus.NoRelease, null);
+            }
+
+            Version current = GetCurrentVersion();
+            return new UpdateCheckResult(release!.Version > current ? UpdateCheckStatus.Available : UpdateCheckStatus.UpToDate, release);
+        }
+        catch (HttpRequestException)
+        {
+            return new UpdateCheckResult(UpdateCheckStatus.Failed, null);
+        }
+        catch (TaskCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new UpdateCheckResult(UpdateCheckStatus.Failed, null);
+        }
+        catch (System.Xml.XmlException)
         {
             return new UpdateCheckResult(UpdateCheckStatus.Failed, null);
         }
@@ -103,6 +163,58 @@ internal static class UpdateService
 
         release = new UpdateRelease(version, notes, releaseUrl, assets);
         return true;
+    }
+
+    private static bool TryReadFeedRelease(XDocument document, out UpdateRelease? release)
+    {
+        release = null;
+        XNamespace atom = "http://www.w3.org/2005/Atom";
+        XElement? entry = document.Root?.Element(atom + "entry");
+        string? identifier = entry?.Element(atom + "id")?.Value;
+        int tagStart = identifier?.LastIndexOf('/') ?? -1;
+        if (tagStart < 0 || !TryParseVersion(identifier![(tagStart + 1)..], out Version version))
+        {
+            return false;
+        }
+
+        string releaseUrl = string.Empty;
+        foreach (XElement link in entry!.Elements(atom + "link"))
+        {
+            if (string.Equals((string?)link.Attribute("rel"), "alternate", StringComparison.Ordinal)
+                && Uri.TryCreate((string?)link.Attribute("href"), UriKind.Absolute, out Uri? uri)
+                && string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase))
+            {
+                releaseUrl = uri.ToString();
+                break;
+            }
+        }
+
+        if (string.IsNullOrEmpty(releaseUrl))
+        {
+            return false;
+        }
+
+        release = new UpdateRelease(version, FeedNotes, releaseUrl, Array.Empty<UpdateAsset>());
+        return true;
+    }
+
+    private static bool IsRateLimitExceeded(HttpResponseMessage response)
+    {
+        if (response.StatusCode != System.Net.HttpStatusCode.Forbidden
+            || !response.Headers.TryGetValues("X-RateLimit-Remaining", out IEnumerable<string>? remainingValues))
+        {
+            return false;
+        }
+
+        foreach (string value in remainingValues)
+        {
+            if (string.Equals(value, "0", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static HttpClient CreateClient()

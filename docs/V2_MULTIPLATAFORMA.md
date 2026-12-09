@@ -18,6 +18,12 @@ A v2.0 não é uma troca de interface em massa. Ela separa progressivamente as r
 6. **Sem WebView, Electron ou daemon.** A nova UI não pode introduzir motor web, serviço persistente ou telemetria.
 7. **Migração reversível e segura.** Toda gravação usa arquivo temporário + substituição; um backup incompatível nunca substitui a configuração atual.
 
+### 2.1 Regra obrigatória para mudanças futuras
+
+Uma entrega implementada no Windows não passa a existir automaticamente no Linux ou no macOS. Toda mudança nova deve declarar sua camada: regra portável no `Core`/`Runtime`, adaptador de sistema, ou interface de cada host. Somente a regra portátil pode ser reutilizada diretamente; sensores, janelas, bandeja, atalhos, permissões, notificações, inicialização e posicionamento exigem implementação e validação próprias por plataforma.
+
+O host não deve exibir um recurso como ativo sem aplicá-lo de verdade. Enquanto um adaptador não existir ou o ambiente não o permitir, a interface deve indicar indisponibilidade e seu motivo, sem dados simulados ou promessas implícitas de paridade. Cada alteração deve registrar os alvos validados em `docs/PROGRESSO.md` e manter a matriz de capacidades atualizada.
+
 ## 3. Arquitetura alvo
 
 ```text

@@ -75,6 +75,10 @@ jobs:
     runs-on: ubuntu-latest
     needs: [windows, linux, macos]
     steps:
+      # --generate-notes usa o repositório local para comparar a tag e gerar as notas.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
@@ -82,6 +86,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" --title "InfoTech $RELEASE_TAG" --generate-notes
-          find release-assets -type f -print0 | xargs -0 gh release upload "$RELEASE_TAG" --clobber
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "InfoTech $RELEASE_TAG" --generate-notes
+          find release-assets -type f -print0 | xargs -0 -r gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber

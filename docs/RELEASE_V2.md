@@ -38,7 +38,7 @@ No Linux, extraia o arquivo e execute `./InfoTech`. O `InfoTech.desktop` é forn
 
 ## Publicação automatizada
 
-O workflow `Release multiplataforma` monta os três pacotes, publica checksums e cria/atualiza a Release do GitHub quando recebe uma tag `v*`.
+O workflow `Release multiplataforma` monta os três pacotes, publica checksums e cria/atualiza a Release do GitHub quando recebe uma tag `v*`. O job de publicação faz checkout completo da tag antes de chamar `gh release create --generate-notes`; isso é obrigatório para que o GitHub CLI gere as notas a partir do repositório local.
 
 ```powershell
 git checkout main

@@ -68,7 +68,43 @@ public sealed class UpdateServiceTests
         Assert.Equal(UpdateCheckStatus.Failed, result.Status);
     }
 
+    [Fact]
+    public async Task CheckAsync_UsesReleaseFeed_WhenGitHubApiRateLimitIsExceeded()
+    {
+        const string feed = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry>
+                <id>tag:github.com,2008:Repository/1/v99.1.0</id>
+                <link rel="alternate" href="https://github.com/gidelmarjr-art/InfoTech/releases/tag/v99.1.0" />
+              </entry>
+            </feed>
+            """;
+        using var client = new HttpClient(new StubHttpMessageHandler((request, _) =>
+            request.RequestUri == LatestUrl
+                ? CreateRateLimitedResponse()
+                : new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(feed, Encoding.UTF8, "application/atom+xml"),
+                }));
+
+        UpdateCheckResult result = await UpdateService.CheckAsync(client, LatestUrl, ReleaseFeedUrl, CancellationToken.None);
+
+        Assert.Equal(UpdateCheckStatus.Available, result.Status);
+        Assert.NotNull(result.Release);
+        Assert.Empty(result.Release!.Assets);
+        Assert.Equal("https://github.com/gidelmarjr-art/InfoTech/releases/tag/v99.1.0", result.Release.ReleaseUrl);
+    }
+
     private static readonly Uri LatestUrl = new("https://api.github.com/repos/gidelmarjr-art/InfoTech/releases/latest");
+    private static readonly Uri ReleaseFeedUrl = new("https://github.com/gidelmarjr-art/InfoTech/releases.atom");
+
+    private static HttpResponseMessage CreateRateLimitedResponse()
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.Forbidden);
+        response.Headers.TryAddWithoutValidation("X-RateLimit-Remaining", "0");
+        return response;
+    }
 
     private static HttpClient CreateClient(string json) => new(new StubHttpMessageHandler((_, _) => new HttpResponseMessage(HttpStatusCode.OK)
     {
