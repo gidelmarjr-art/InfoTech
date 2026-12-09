@@ -3,7 +3,7 @@ using System;
 namespace InfoTech.Sensors;
 
 /// <summary>
-/// Fonte de temperaturas. Existe para o <see cref="SensorService"/> não referenciar tipos da
+/// Fonte de temperaturas. Existe para o adaptador Windows não referenciar tipos da
 /// LibreHardwareMonitor diretamente: assim a biblioteca só entra na memória quando
 /// <see cref="LhmTemperatureSource"/> é criado (RNF-09).
 /// </summary>

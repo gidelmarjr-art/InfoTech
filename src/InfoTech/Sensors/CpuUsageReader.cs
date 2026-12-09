@@ -4,7 +4,7 @@ namespace InfoTech.Sensors;
 
 /// <summary>
 /// Uso total de CPU via <c>GetSystemTimes</c> (decisão D-04): diferença entre duas leituras.
-/// Não é thread-safe; o <see cref="SensorService"/> garante uma leitura por vez.
+/// Não é thread-safe; o runtime garante uma leitura por vez.
 /// </summary>
 internal sealed class CpuUsageReader
 {

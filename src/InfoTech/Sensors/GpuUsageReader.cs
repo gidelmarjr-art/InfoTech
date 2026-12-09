@@ -9,7 +9,7 @@ namespace InfoTech.Sensors;
 /// Uso de GPU pelos contadores "GPU Engine" do Windows (PDH), sem a LibreHardwareMonitor (Fase 2).
 /// Mesmo critério do Gerenciador de Tarefas: soma a utilização de todos os processos em cada motor
 /// (3D, cópia, vídeo...) e mostra o motor mais ocupado. Com duas GPUs, vale a mais ocupada.
-/// Não é thread-safe; o <see cref="SensorService"/> garante uma leitura por vez.
+/// Não é thread-safe; o runtime garante uma leitura por vez.
 /// </summary>
 internal sealed unsafe class GpuUsageReader : IDisposable
 {

@@ -114,6 +114,36 @@ internal sealed class AppSettings
         return copy;
     }
 
+    /// <summary>Cria um backup que contém só escolhas portáveis, nunca permissões ou integração local.</summary>
+    public AppSettings CreatePortableCopy()
+    {
+        AppSettings copy = Clone();
+        copy.ClearPlatformState();
+        return copy;
+    }
+
+    /// <summary>Aplica somente preferências portáveis e preserva o estado específico da plataforma atual.</summary>
+    public void ApplyPortablePreferences(AppSettings source)
+    {
+        AppSettings portable = source.CreatePortableCopy();
+        Opacity = portable.Opacity;
+        Layout = portable.Layout;
+        Theme = portable.Theme;
+        AccentColor = portable.AccentColor;
+        FontScale = portable.FontScale;
+        Metrics = CloneMetrics(portable.Metrics);
+        TemperatureUnit = portable.TemperatureUnit;
+        Alerts = portable.Alerts;
+        SettingsWindowTheme = portable.SettingsWindowTheme;
+        UpdateIntervalMs = portable.UpdateIntervalMs;
+        EconomyModeEnabled = portable.EconomyModeEnabled;
+        ActiveDisplayProfile = portable.ActiveDisplayProfile;
+        LastVisibleDisplayProfile = portable.LastVisibleDisplayProfile;
+        DisplayProfiles = CloneProfiles(portable.DisplayProfiles);
+        DisplayProfilesVersion = portable.DisplayProfilesVersion;
+        Normalize();
+    }
+
     /// <summary>
     /// Copia todos os valores de outra configuração. Mantém a instância atual para que os controles da
     /// janela de configurações continuem apontando para o mesmo objeto.
@@ -155,6 +185,34 @@ internal sealed class AppSettings
         LastVisibleDisplayProfile = source.LastVisibleDisplayProfile;
         DisplayProfiles = CloneProfiles(source.DisplayProfiles);
         DisplayProfilesVersion = source.DisplayProfilesVersion;
+    }
+
+    private void ClearPlatformState()
+    {
+        WindowX = null;
+        WindowY = null;
+        SmartPositioningEnabled = false;
+        PositionMonitorDeviceName = null;
+        PositionRelativeX = null;
+        PositionRelativeY = null;
+        PositionAnchor = null;
+        Locked = false;
+        ClickThrough = false;
+        StartWithWindows = false;
+        StartElevated = false;
+        AlwaysOnTop = true;
+        GlobalShortcutEnabled = false;
+        FocusModeEnabled = false;
+        ImportToken = null;
+        foreach (DisplayProfile profile in DisplayProfiles)
+        {
+            profile.WindowX = null;
+            profile.WindowY = null;
+            profile.PositionMonitorDeviceName = null;
+            profile.PositionRelativeX = null;
+            profile.PositionRelativeY = null;
+            profile.PositionAnchor = null;
+        }
     }
 
     internal static List<MetricSetting> CloneMetrics(List<MetricSetting> metrics)
@@ -341,6 +399,15 @@ internal sealed class AppSettings
             DisplayProfiles.Add(CreateStandardProfile());
             DisplayProfiles.Add(CreateCompleteProfile());
             DisplayProfiles.Add(CreateCompactProfile());
+
+            // Arquivos anteriores aos perfis guardavam a posição somente no estado efetivo.
+            // Ao criar os presets pela primeira vez, transfere essa posição para o perfil ativo
+            // antes de ele ser aplicado, evitando que uma importação perca o local escolhido.
+            DisplayProfile? active = DisplayProfiles.Find(profile => profile.Name == ActiveDisplayProfile);
+            if (active is not null)
+            {
+                CopyPositionToProfile(active);
+            }
             changed = true;
         }
 
@@ -544,6 +611,16 @@ internal sealed class AppSettings
         existing.PositionRelativeX = positionRelativeX;
         existing.PositionRelativeY = positionRelativeY;
         existing.PositionAnchor = positionAnchor;
+    }
+
+    private void CopyPositionToProfile(DisplayProfile profile)
+    {
+        profile.WindowX = WindowX;
+        profile.WindowY = WindowY;
+        profile.PositionMonitorDeviceName = PositionMonitorDeviceName;
+        profile.PositionRelativeX = PositionRelativeX;
+        profile.PositionRelativeY = PositionRelativeY;
+        profile.PositionAnchor = PositionAnchor;
     }
 
     private void RenameBuiltinProfile(string oldName, string newName)

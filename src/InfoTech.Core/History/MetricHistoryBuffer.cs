@@ -41,7 +41,7 @@ internal sealed class MetricHistoryBuffer
         _count = 0;
     }
 
-    /// <summary>Inclui uma única leitura já obtida pelo SensorService; não consulta sensores.</summary>
+    /// <summary>Inclui uma única leitura já obtida pelo runtime; não consulta sensores.</summary>
     public void Add(in SensorSnapshot snapshot)
     {
         _samples[_nextIndex] = new HistorySample(snapshot);

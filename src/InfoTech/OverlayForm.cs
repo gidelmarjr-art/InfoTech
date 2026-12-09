@@ -8,6 +8,7 @@ using InfoTech.Alerts;
 using InfoTech.History;
 using InfoTech.Native;
 using InfoTech.Rendering;
+using InfoTech.Runtime;
 using InfoTech.Sensors;
 using InfoTech.Settings;
 using InfoTech.Ui;
@@ -29,7 +30,7 @@ internal sealed class OverlayForm : Form
     // Adiar, em vez de ignorar, garante que uma gravação da janela de configurações nesse intervalo não se perca.
     private const int OwnWriteGraceMs = 1500;
 
-    private readonly SensorService _sensors;
+    private readonly SnapshotPollingService _sensors;
     private readonly WidgetRenderer _renderer = new();
     private readonly SettingsWatcher _watcher;
     private readonly TemperatureAlertMonitor _temperatureAlerts = new();
@@ -37,6 +38,7 @@ internal sealed class OverlayForm : Form
     private readonly Timer _deferredReloadTimer;
     private readonly object _snapshotLock = new();
     private readonly Action _applyLatestSnapshot;
+    private readonly WidgetVisibilityState _visibility = new();
     private readonly NativeMethods.WinEventProc _foregroundChanged;
     private readonly NativeMethods.WinEventProc _foregroundWindowMoved;
     private readonly NativeMethods.LowLevelMouseProc _mouseButtonPressed;
@@ -51,15 +53,13 @@ internal sealed class OverlayForm : Form
     private long _deferReloadUntil;
     private bool _contextMenuOpen;
     private bool _temporaryDialogOpen;
-    private bool _hiddenForNoMetrics;
-    private bool _hiddenForFocusMode;
     private Action<TemperatureAlert>? _temperatureAlertSink;
     private Action? _historyDialogRequestSink;
 
     /// <summary>Notifica apenas o diálogo aberto de que uma amostra existente atualizou o resumo.</summary>
     public event Action<HistorySummary>? HistoryUpdated;
 
-    public OverlayForm(AppSettings settings, SensorService sensors)
+    public OverlayForm(AppSettings settings, SnapshotPollingService sensors)
     {
         _settings = settings;
         _sensors = sensors;
@@ -154,7 +154,7 @@ internal sealed class OverlayForm : Form
             return;
         }
 
-        _hiddenForNoMetrics = false;
+        _visibility.RestoreMetrics();
         if (!Visible)
         {
             Visible = true;
@@ -166,8 +166,7 @@ internal sealed class OverlayForm : Form
     /// <summary>Oculta o widget por decisão explícita do usuário, sem alterar o perfil ativo.</summary>
     public void HideWidget()
     {
-        _hiddenForNoMetrics = false;
-        _hiddenForFocusMode = false;
+        _visibility.ResetAutomaticReasons();
         Hide();
     }
 
@@ -192,7 +191,7 @@ internal sealed class OverlayForm : Form
         SaveSettings();
         if (_settings.HasEnabledMetrics())
         {
-            _hiddenForNoMetrics = false;
+            _visibility.RestoreMetrics();
             if (!Visible)
             {
                 Visible = true;
@@ -490,15 +489,15 @@ internal sealed class OverlayForm : Form
         ConfigureSensors();
         ConfigureEffectiveInterval();
         ApplyLatestSnapshot();
-        if (_hiddenForNoMetrics)
+        if (_visibility.IsHiddenForNoMetrics)
         {
-            _hiddenForNoMetrics = false;
+            _visibility.RestoreMetrics();
             Visible = true;
         }
 
-        if (!_settings.FocusModeEnabled && _hiddenForFocusMode)
+        if (!_settings.FocusModeEnabled && _visibility.IsHiddenForFocusMode)
         {
-            _hiddenForFocusMode = false;
+            _visibility.RestoreFocusMode();
             Visible = true;
         }
 
@@ -545,7 +544,7 @@ internal sealed class OverlayForm : Form
             gpuTemperature: _renderer.Shows(MetricSource.GpuTemp));
     }
 
-    /// <summary>Chamado na thread de fundo do <see cref="SensorService"/>.</summary>
+    /// <summary>Chamado na thread de fundo do ciclo de snapshots.</summary>
     private void OnSnapshotReady(SensorSnapshot snapshot)
     {
         lock (_snapshotLock)
@@ -590,7 +589,7 @@ internal sealed class OverlayForm : Form
 
         if (recordHistory)
         {
-            // A amostra já veio do SensorService; registrar o struct não gera polling, I/O ou alocação.
+            // A amostra já veio do runtime; registrar o struct não gera polling, I/O ou alocação.
             _history.Add(snapshot);
             // Só percorre o buffer quando o diálogo temporário está inscrito; não há trabalho extra em repouso.
             Action<HistorySummary>? historyUpdated = HistoryUpdated;
@@ -758,7 +757,7 @@ internal sealed class OverlayForm : Form
 
     private void HideForNoMetrics()
     {
-        _hiddenForNoMetrics = true;
+        _visibility.HideForNoMetrics();
         // Nenhuma métrica está visível: libera leitores opcionais, inclusive a LHM, antes de ocultar.
         _sensors.Configure(gpuUsage: false, cpuTemperature: false, gpuTemperature: false);
         if (Visible)
@@ -946,15 +945,15 @@ internal sealed class OverlayForm : Form
         {
             if (Visible)
             {
-                _hiddenForFocusMode = true;
+                _visibility.HideForFocusMode();
                 Hide();
             }
             return;
         }
 
-        if (_hiddenForFocusMode)
+        if (_visibility.IsHiddenForFocusMode)
         {
-            _hiddenForFocusMode = false;
+            _visibility.RestoreFocusMode();
             if (_settings.HasEnabledMetrics()) Visible = true;
         }
         BringToTopMost();

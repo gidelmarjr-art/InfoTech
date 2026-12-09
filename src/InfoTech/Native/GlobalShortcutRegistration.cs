@@ -10,7 +10,7 @@ internal sealed class GlobalShortcutRegistration : IDisposable
         if (_handle == handle && _value == value && _registered == enabled) return true;
         Dispose(); _handle = handle; _value = value; if (!enabled) return true;
         if (!GlobalShortcutCombination.TryParse(value, out GlobalShortcutCombination shortcut)) return false;
-        _registered = NativeMethods.RegisterHotKey(handle, Id, shortcut.Modifiers | NativeMethods.MOD_NOREPEAT, (uint)shortcut.Key); return _registered;
+        _registered = NativeMethods.RegisterHotKey(handle, Id, shortcut.Modifiers | NativeMethods.MOD_NOREPEAT, shortcut.Key); return _registered;
     }
     public bool IsHotKeyMessage(Message message) => message.Msg == NativeMethods.WM_HOTKEY && message.WParam == (nint)Id;
     public void Dispose() { if (_registered && _handle != 0) NativeMethods.UnregisterHotKey(_handle, Id); _registered = false; }
