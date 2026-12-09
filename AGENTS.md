@@ -28,6 +28,17 @@ O mesmo `.exe` roda em dois modos:
 
 A comunicação é só pelo `settings.json`: o painel grava, o widget percebe a mudança com `FileSystemWatcher` e recarrega. Não crie a janela de configuração dentro do processo do widget.
 
+## Regra de evolução multiplataforma (v2.0+)
+
+Uma alteração feita no Windows **não é automaticamente entregue** ao Linux ou ao macOS. Antes de implementar um recurso, classifique-o e valide o alvo correspondente:
+
+- regra, modelo, perfil, histórico ou política sem API de sistema deve ficar em `InfoTech.Core`/`InfoTech.Runtime` e receber testes portáveis;
+- sensor, janela, bandeja, atalho, inicialização, posição, notificação e permissão dependem de adaptador e validação próprios em cada sistema;
+- interface compartilhada só pode expor uma preferência como ativa depois que o adaptador daquela plataforma realmente a aplicar;
+- se ainda não houver implementação ou permissão, mostre a indisponibilidade e o motivo. Nunca simule suporte nem replique uma integração do Windows por suposição.
+
+Assim, uma funcionalidade só é considerada multiplataforma quando o núcleo compartilhado e cada adaptador/UI prometido foram implementados e validados. Registre no `docs/PROGRESSO.md` quais plataformas foram verificadas e quais ficaram pendentes.
+
 ## Stack
 
 - Linguagem: C#
