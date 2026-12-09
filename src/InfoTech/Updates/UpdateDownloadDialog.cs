@@ -110,9 +110,8 @@ internal sealed class UpdateDownloadDialog : Form
         catch (Exception)
         {
             FinishWithoutInstaller("Não foi possível baixar a atualização.");
-            UpdatePromptDialog.ShowInfo(this,
-                "O instalador não foi aberto. Confira a conexão e tente novamente.",
-                warning: true);
+            UpdateDialog.ShowDownloadsFallback(this,
+                "O instalador não foi aberto. Confira a conexão ou abra a página oficial de downloads.");
         }
     }
 

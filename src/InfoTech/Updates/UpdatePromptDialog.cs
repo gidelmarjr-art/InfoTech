@@ -98,6 +98,13 @@ internal sealed class UpdatePromptDialog : Form
         dialog.ShowDialog(owner);
     }
 
+    public static bool ConfirmWarning(IWin32Window? owner, string message, string primaryText)
+    {
+        PrepareTheme(owner);
+        using var dialog = new UpdatePromptDialog(message, primaryText, showPrimary: true, warning: true);
+        return dialog.ShowDialog(owner) == DialogResult.OK;
+    }
+
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);

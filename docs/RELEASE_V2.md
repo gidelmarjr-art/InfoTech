@@ -12,6 +12,8 @@ Este guia descreve a Release multiplataforma. A tag só deve ser criada depois d
 
 Todo arquivo de distribuição é acompanhado por um `.sha256`. A soma é publicada para conferência manual; o atualizador guiado do Windows também exige o checksum do instalador.
 
+Os nomes dos assets Windows são parte do contrato de atualização: publique sempre `InfoTech-<versão>-Setup.exe` e `InfoTech-<versão>-Setup.exe.sha256` na mesma tag. O app encontra a tag pelo feed público de Releases e forma os links desses dois arquivos sem depender da API REST do GitHub.
+
 ## Validação antes da tag
 
 1. Execute `dotnet build InfoTech.sln -c Release` e `dotnet test tests/InfoTech.Tests/InfoTech.Tests.csproj -c Release` no Windows.
