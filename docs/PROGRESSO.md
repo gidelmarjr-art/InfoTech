@@ -14,7 +14,7 @@ Liste aqui o que cada agente está fazendo agora, para evitar que dois mexam nos
 
 | Agente | Branch | Tarefa | Arquivos que está editando |
 |---|---|---|---|
-| Codex | `codex/v2-arquitetura-multiplataforma` | Fase H: pacotes, CI e Release multiplataforma | `.github/`, `tools/`, `tests/`, `docs/` |
+| Codex | `codex/corrige-atualizacao-v2` | Correção da consulta manual de atualização e da publicação de Release | `AGENTS.md`, `.github/`, `src/InfoTech/Updates/`, `tests/`, `docs/` |
 
 ## Próximos passos
 
@@ -51,6 +51,8 @@ Situações a medir: (1) widget só com CPU e RAM; (2) widget com temperaturas l
 ## Decisões tomadas
 
 Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui decisões novas, com data.
+
+- 08/12/2026 — Codex — Documentada a regra obrigatória de evolução multiplataforma: mudanças Windows não são entregues automaticamente a Linux/macOS; apenas regras no Core/Runtime são reutilizáveis, enquanto integrações dependem de adaptador, capacidade real e validação por plataforma. Corrigida a verificação manual de atualização: quando a API pública do GitHub responde 403 por cota anônima excedida, o app consulta o feed público de Releases e identifica a versão para abrir sua página, sem token, polling ou telemetria. A Action `publish-release` agora faz checkout completo antes de `gh release create --generate-notes` e usa o repositório explícito no GitHub CLI. Build Release: 0 avisos, 0 erros; testes: 57 Windows + 39 portáveis aprovados. A Release v2.0.0 atual precisa ter o workflow reenviado após o merge desta correção para anexar os pacotes que a execução interrompida não publicou. Não houve mudança no ciclo de sensores ou na UI residente; sem nova medição de memória.
 
 - 26/11/2026 — Stack definida: C# com .NET, Windows Forms, LibreHardwareMonitorLib.
 - 26/11/2026 — Escopo ampliado: além do widget, haverá uma janela de personalização (≈ 960 × 610 px, tamanho do Explorador de Arquivos) com seções Início, Métricas, Aparência, Comportamento e Sobre (RF-11 a RF-17).
