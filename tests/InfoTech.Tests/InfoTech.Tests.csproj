@@ -19,6 +19,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\InfoTech\InfoTech.csproj" />
+    <ProjectReference Include="..\..\src\InfoTech.Core\InfoTech.Core.csproj" />
+    <ProjectReference Include="..\..\src\InfoTech.Runtime\InfoTech.Runtime.csproj" />
+    <ProjectReference Include="..\..\src\InfoTech.Desktop\InfoTech.Desktop.csproj" />
   </ItemGroup>
 
 </Project>
