@@ -31,6 +31,7 @@ jobs:
           name: windows
           path: |
             publish/InfoTech-*-win-x64.zip
+            publish/InfoTech-*-win-x64.zip.sha256
             publish/InfoTech-*-Setup.exe
             publish/InfoTech-*-Setup.exe.sha256
           if-no-files-found: error

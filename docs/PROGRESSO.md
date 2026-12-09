@@ -14,7 +14,7 @@ Liste aqui o que cada agente está fazendo agora, para evitar que dois mexam nos
 
 | Agente | Branch | Tarefa | Arquivos que está editando |
 |---|---|---|---|
-| Codex | `codex/atualizacao-confiavel` | Descoberta de Releases sem cota REST e fluxo de fallback de downloads | `src/InfoTech/Updates/`, `src/InfoTech/SettingsWindow/`, `tests/`, `docs/` |
+| Codex | `codex/atualizacao-confiavel` | Preparação da Release corretiva v2.0.1 | `src/`, `tools/`, `.github/`, `docs/` |
 
 ## Próximos passos
 
@@ -51,6 +51,8 @@ Situações a medir: (1) widget só com CPU e RAM; (2) widget com temperaturas l
 ## Decisões tomadas
 
 Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui decisões novas, com data.
+
+- 09/12/2026 — Codex — Preparada a v2.0.1: versões Windows e Desktop atualizadas; gerados e conferidos o Setup Windows, ZIP portátil e seus checksums. O ZIP portátil passou a receber `.sha256` e o workflow passou a publicá-lo. Os scripts esclarecem que artefatos Linux/macOS distribuíveis precisam ser produzidos nos runners nativos: Linux preserva o bit executável no `tar.gz` e macOS usa `ditto` para preservar atributos do `InfoTech.app`. Build Release: 0 avisos, 0 erros; testes: 56 Windows + 39 portáveis aprovados. Falta: merge, tag `v2.0.1`, execução do workflow de Release e validação manual dos artefatos gerados pelos runners Linux/macOS.
 
 - 09/12/2026 — Codex — Atualização manual reforçada após a Release v2.0.0: o feed público de Releases passou a ser a fonte primária de descoberta, sem consumir a cota anônima da API REST do GitHub. A tag do feed forma URLs canônicas para o Setup Windows e seu SHA-256, que continuam validados antes da execução. Início não consulta mais a rede ao abrir Configurações; a verificação ocorre somente por clique. Falhas de consulta ou download exibem a ação “Abrir downloads”, levando à página oficial de Releases. Build Release: 0 avisos, 0 erros; testes: 56 Windows + 39 portáveis aprovados. Falta validação visual manual do diálogo de fallback e um download completo na próxima Release posterior a v2.0.0; versões anteriores a esta mudança ainda exigem o salto manual se a API REST estiver limitada.
 
