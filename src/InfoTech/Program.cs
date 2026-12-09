@@ -4,6 +4,7 @@ using System.Security.Principal;
 using System.Threading;
 using System.Windows.Forms;
 using InfoTech.Native;
+using InfoTech.Runtime;
 using InfoTech.Sensors;
 using InfoTech.Settings;
 using InfoTech.SettingsWindow;
@@ -100,7 +101,7 @@ internal static class Program
         StartupRegistration.MigrateLegacy();
         AppSettings settings = SettingsStore.Load();
 
-        using var sensors = new SensorService(settings.UpdateIntervalMs);
+        using var sensors = new SnapshotPollingService(settings.UpdateIntervalMs, new WindowsSensorProvider());
         using var overlay = new OverlayForm(settings, sensors);
         using var tray = new TrayController(overlay);
 

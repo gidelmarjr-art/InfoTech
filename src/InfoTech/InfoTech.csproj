@@ -16,7 +16,7 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Product>InfoTech</Product>
     <Description>Widget flutuante e leve de desempenho (CPU, RAM e GPU) para Windows 11.</Description>
-    <Version>1.2.1</Version>
+    <Version>2.0.0</Version>
     <!-- SÃ³ gera recursos satÃ©lite em inglÃªs: menos arquivos na saÃ­da. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- NecessÃ¡rio sÃ³ em Sensors/GpuUsageReader.cs: lÃª os nomes das instÃ¢ncias do PDH direto do buffer
@@ -32,13 +32,18 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\InfoTech.Core\InfoTech.Core.csproj" />
+    <ProjectReference Include="..\InfoTech.Runtime\InfoTech.Runtime.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Mesmo logo embutido para a bandeja e a janela de configuraÃ§Ãµes (Ui/AppIcon.cs). -->
     <EmbeddedResource Include="Assets\app.ico" LogicalName="InfoTech.app.ico" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Temperaturas (D-03). SÃ³ Ã© carregada na memÃ³ria se alguma temperatura estiver ligada:
-         todo uso fica em Sensors/LhmTemperatureSource.cs, criado sob demanda pelo SensorService. -->
+         todo uso fica em Sensors/LhmTemperatureSource.cs, criado sob demanda pelo adaptador Windows. -->
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
   </ItemGroup>
 
