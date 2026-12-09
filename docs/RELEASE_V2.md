@@ -6,13 +6,15 @@ Este guia descreve a Release multiplataforma. A tag só deve ser criada depois d
 
 | Plataforma | Arquivo publicado | Conteúdo |
 |---|---|---|
-| Windows x64 | `InfoTech-<versão>-Setup.exe` e `InfoTech-<versão>-win-x64.zip` | instalador Inno Setup e executável portátil autocontido |
+| Windows x64 | `InfoTech-<versão>-Setup.exe`, `InfoTech-<versão>-win-x64.zip` e checksums correspondentes | instalador Inno Setup e executável portátil autocontido |
 | Linux x64 | `InfoTech-<versão>-linux-x64.tar.gz` | executável autocontido `InfoTech` e lançador `InfoTech.desktop` |
 | macOS Apple Silicon | `InfoTech-<versão>-osx-arm64.zip` | `InfoTech.app` autocontido para teste e distribuição após assinatura |
 
 Todo arquivo de distribuição é acompanhado por um `.sha256`. A soma é publicada para conferência manual; o atualizador guiado do Windows também exige o checksum do instalador.
 
 Os nomes dos assets Windows são parte do contrato de atualização: publique sempre `InfoTech-<versão>-Setup.exe` e `InfoTech-<versão>-Setup.exe.sha256` na mesma tag. O app encontra a tag pelo feed público de Releases e forma os links desses dois arquivos sem depender da API REST do GitHub.
+
+Os arquivos Linux e macOS devem ser publicados a partir dos runners nativos do workflow. No Windows, os scripts conseguem validar o publish cruzado e a estrutura dos arquivos, mas não preservam de forma confiável os atributos executáveis Unix do `.tar.gz` nem do `.app` compactado.
 
 ## Validação antes da tag
 
@@ -45,8 +47,8 @@ O workflow `Release multiplataforma` monta os três pacotes, publica checksums e
 ```powershell
 git checkout main
 git pull --ff-only
-git tag -a v2.0.0 -m "InfoTech v2.0.0"
-git push origin v2.0.0
+git tag -a v2.0.1 -m "InfoTech v2.0.1"
+git push origin v2.0.1
 ```
 
 Ele instala o Inno Setup somente no runner Windows para preservar o instalador atual. O pipeline não assina o Windows nem notariza o macOS: esses são os únicos passos deliberadamente externos, pois dependem de credenciais do proprietário e validação nos sistemas reais.

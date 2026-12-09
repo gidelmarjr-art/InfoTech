@@ -65,7 +65,20 @@ $infoPlist = @"
 
 Set-Content -LiteralPath (Join-Path $appDirectory 'Contents/Info.plist') -Value $infoPlist -NoNewline
 if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }
-Compress-Archive -LiteralPath $appDirectory -DestinationPath $archive -Force
+if ($IsMacOS) {
+    Push-Location $publishDirectory
+    try {
+        & /usr/bin/ditto -c -k --sequesterRsrc --keepParent 'InfoTech.app' $archive
+        if ($LASTEXITCODE -ne 0) { throw 'Não foi possível compactar o InfoTech.app com ditto.' }
+    }
+    finally {
+        Pop-Location
+    }
+}
+else {
+    Compress-Archive -LiteralPath $appDirectory -DestinationPath $archive -Force
+    Write-Warning 'Fora do macOS, o .zip serve apenas para inspeção estrutural: gere o artefato distribuível no runner macOS, que preserva permissões do InfoTech.app.'
+}
 $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
 Set-Content -LiteralPath $checksum -Value "$hash  $(Split-Path $archive -Leaf)" -NoNewline -Encoding ascii
 Write-Host "Pacote macOS criado em: $appDirectory"

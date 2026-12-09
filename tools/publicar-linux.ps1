@@ -46,3 +46,6 @@ $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvar
 Set-Content -LiteralPath $checksum -Value "$hash  $(Split-Path $archive -Leaf)" -NoNewline -Encoding ascii
 Write-Host "Pacote Linux criado em: $archive"
 Write-Host "SHA-256: $checksum"
+if ($IsWindows) {
+    Write-Warning 'No Windows, o .tar.gz serve apenas para inspeção estrutural: gere o artefato distribuível no runner Linux, que preserva o bit executável do InfoTech.'
+}
