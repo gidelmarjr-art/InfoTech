@@ -14,7 +14,7 @@ Liste aqui o que cada agente está fazendo agora, para evitar que dois mexam nos
 
 | Agente | Branch | Tarefa | Arquivos que está editando |
 |---|---|---|---|
-| Codex | `codex/corrige-atualizacao-v2` | Correção da consulta manual de atualização e da publicação de Release | `AGENTS.md`, `.github/`, `src/InfoTech/Updates/`, `tests/`, `docs/` |
+| Codex | `codex/atualizacao-confiavel` | Descoberta de Releases sem cota REST e fluxo de fallback de downloads | `src/InfoTech/Updates/`, `src/InfoTech/SettingsWindow/`, `tests/`, `docs/` |
 
 ## Próximos passos
 
@@ -51,6 +51,8 @@ Situações a medir: (1) widget só com CPU e RAM; (2) widget com temperaturas l
 ## Decisões tomadas
 
 Decisões técnicas fixas estão em `docs/PROJETO.md`, seção 5. Registre aqui decisões novas, com data.
+
+- 09/12/2026 — Codex — Atualização manual reforçada após a Release v2.0.0: o feed público de Releases passou a ser a fonte primária de descoberta, sem consumir a cota anônima da API REST do GitHub. A tag do feed forma URLs canônicas para o Setup Windows e seu SHA-256, que continuam validados antes da execução. Início não consulta mais a rede ao abrir Configurações; a verificação ocorre somente por clique. Falhas de consulta ou download exibem a ação “Abrir downloads”, levando à página oficial de Releases. Build Release: 0 avisos, 0 erros; testes: 56 Windows + 39 portáveis aprovados. Falta validação visual manual do diálogo de fallback e um download completo na próxima Release posterior a v2.0.0; versões anteriores a esta mudança ainda exigem o salto manual se a API REST estiver limitada.
 
 - 08/12/2026 — Codex — Documentada a regra obrigatória de evolução multiplataforma: mudanças Windows não são entregues automaticamente a Linux/macOS; apenas regras no Core/Runtime são reutilizáveis, enquanto integrações dependem de adaptador, capacidade real e validação por plataforma. Corrigida a verificação manual de atualização: quando a API pública do GitHub responde 403 por cota anônima excedida, o app consulta o feed público de Releases e identifica a versão para abrir sua página, sem token, polling ou telemetria. A Action `publish-release` agora faz checkout completo antes de `gh release create --generate-notes` e usa o repositório explícito no GitHub CLI. Build Release: 0 avisos, 0 erros; testes: 57 Windows + 39 portáveis aprovados. A Release v2.0.0 atual precisa ter o workflow reenviado após o merge desta correção para anexar os pacotes que a execução interrompida não publicou. Não houve mudança no ciclo de sensores ou na UI residente; sem nova medição de memória.
 

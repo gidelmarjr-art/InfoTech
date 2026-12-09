@@ -28,10 +28,16 @@ internal static class UpdateDialog
             UpdateCheckStatus.NoRelease =>
                 ("Ainda não há uma Release publicada do InfoTech no GitHub.", MessageBoxIcon.Information),
             _ =>
-                ("Não foi possível verificar atualizações. Confira sua conexão e tente novamente.", MessageBoxIcon.Warning),
+                ("Não foi possível verificar atualizações. Você pode tentar novamente ou abrir a página oficial de downloads.", MessageBoxIcon.Warning),
         };
 
-        UpdatePromptDialog.ShowInfo(owner, text, icon == MessageBoxIcon.Warning);
+        if (icon == MessageBoxIcon.Warning)
+        {
+            ShowDownloadsFallback(owner, text);
+            return;
+        }
+
+        UpdatePromptDialog.ShowInfo(owner, text, warning: false);
     }
 
     public static void ShowAvailable(IWin32Window? owner, UpdateRelease release)
@@ -50,6 +56,14 @@ internal static class UpdateDialog
             && string.Equals(releaseUrl.Host, "github.com", StringComparison.OrdinalIgnoreCase))
         {
             Process.Start(new ProcessStartInfo(releaseUrl.ToString()) { UseShellExecute = true });
+        }
+    }
+
+    internal static void ShowDownloadsFallback(IWin32Window? owner, string message)
+    {
+        if (UpdatePromptDialog.ConfirmWarning(owner, message, "Abrir downloads"))
+        {
+            Process.Start(new ProcessStartInfo(UpdateService.DownloadsPageUrl) { UseShellExecute = true });
         }
     }
 

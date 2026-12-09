@@ -34,8 +34,8 @@ internal sealed class HomePage : SettingsPage
         AddSection("Atualizações");
         _updateCard = AddCard(
             FluentIcons.Update,
-            "Procurando atualizações…",
-            "A consulta acontece uma vez enquanto esta janela está aberta.",
+            "Verificar atualizações",
+            "Consulta a Release somente quando você clicar.",
             onClick: OpenOrRetryUpdate);
         _updateCard.DescriptionIsAccent = true;
 
@@ -60,12 +60,6 @@ internal sealed class HomePage : SettingsPage
         UpdateSummaries();
     }
 
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        BeginInvoke(CheckForUpdatesAsync);
-    }
-
     protected override void Dispose(bool disposing)
     {
         if (disposing)
@@ -82,7 +76,7 @@ internal sealed class HomePage : SettingsPage
     {
         _availableUpdate = null;
         _updateCard.Title = "Procurando atualizações…";
-        _updateCard.Description = "A consulta acontece uma vez enquanto esta janela está aberta.";
+        _updateCard.Description = "Consultando a Release publicada.";
         _updateCard.DescriptionIsAccent = true;
 
         UpdateCheckResult result = await UpdateService.CheckAsync(_updateCancellation.Token);
