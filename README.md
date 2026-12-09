@@ -6,8 +6,9 @@
 
 **Os sinais vitais do seu PC, sempre à vista e quase sem pesar.**
 
-Widget flutuante para Windows 11 que mostra uso e temperatura de **CPU**, **GPU** e **RAM** em tempo real,
-inspirado no widget "Desempenho" do Xbox Game Bar.
+Widget flutuante que mostra uso e temperatura de **CPU**, **GPU** e **RAM** em tempo real,
+inspirado no widget "Desempenho" do Xbox Game Bar. O Windows 11 é a base estável; a v2.0 adiciona
+Linux e macOS com capacidades explícitas por ambiente.
 
 ![Widget do InfoTech](docs/img/widget.png)
 
@@ -46,6 +47,16 @@ inspirado no widget "Desempenho" do Xbox Game Bar.
 
 > **Aviso do SmartScreen:** o app ainda não tem assinatura digital, então na primeira vez o Windows pode mostrar
 > "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
+
+### Linux e macOS (v2.0)
+
+Os pacotes Unix são autocontidos e não alteram o sistema. No Linux x64, extraia o `.tar.gz` e execute
+`./InfoTech`; o arquivo `InfoTech.desktop` é opcional para integrar o lançador ao desktop. No macOS Apple
+Silicon, extraia o `.zip` e abra `InfoTech.app`. CPU e RAM têm leitura nativa; GPU, temperaturas e funções
+que dependem do compositor/permissões exibem indisponibilidade explicada, sem dados simulados.
+
+Veja os comandos de publicação, checksums, assinatura e validação da Release em
+[docs/RELEASE_V2.md](docs/RELEASE_V2.md).
 
 ### Temperatura da CPU
 

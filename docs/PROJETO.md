@@ -1,11 +1,11 @@
 # InfoTech — Especificação do Projeto
 
-> Nome definitivo: **InfoTech** (decidido em 28/11/2026; antes, "Monitor de Desempenho", provisório). Versão 1.1 da especificação, 26/11/2026 (adiciona janela de personalização, arquitetura em dois processos e estratégia de leveza).
+> Nome definitivo: **InfoTech** (decidido em 28/11/2026; antes, "Monitor de Desempenho", provisório). A base Windows permanece na linha 1.x; a arquitetura proposta para a linha 2.0 está em [V2_MULTIPLATAFORMA.md](V2_MULTIPLATAFORMA.md).
 > Este documento é lido por humanos e por agentes de IA (Claude, Codex). Mudanças de escopo ou de decisão devem ser registradas aqui.
 
 ## 1. Visão
 
-Um widget flutuante para Windows 11, parecido com o widget "Desempenho" do Xbox Game Bar, que mostra uso e temperatura de **CPU**, **RAM** e **GPU** em tempo real. Deve ficar na tela onde a pessoa quiser, por cima de outros apps (inclusive sobre a barra de favoritos de um navegador), e consumir o mínimo possível de memória e processador.
+Um widget flutuante para Windows 11, parecido com o widget "Desempenho" do Xbox Game Bar, que mostra uso e temperatura de **CPU**, **RAM** e **GPU** em tempo real. Deve ficar na tela onde a pessoa quiser, por cima de outros apps (inclusive sobre a barra de favoritos de um navegador), e consumir o mínimo possível de memória e processador. A v2.0 planeja hosts próprios para Linux e macOS, sem reescrever de imediato o host Windows já validado.
 
 O app tem duas partes: o **widget** (sempre residente, minúsculo) e a **janela de personalização**, do tamanho de uma janela do Explorador de Arquivos do Windows (960 × 735 px por padrão, tamanho escolhido pelo usuário em 28/11/2026), onde o usuário escolhe o que é exibido e como. A janela de personalização roda em processo separado e só existe enquanto está aberta (decisão D-07).
 
@@ -22,7 +22,8 @@ O projeto é de **uso pessoal e de portfólio** do autor.
 **Não-objetivos (por enquanto)**
 - Histórico em disco, gráficos longos, relatórios.
 - Monitoramento remoto, rede, conta de usuário, sincronização.
-- Suporte a Windows 10, Linux ou macOS.
+- Suporte a Windows 10.
+- Paridade irrestrita entre Windows, Linux e macOS: recursos dependentes de permissões ou compositor são condicionais e documentados na v2.0.
 - Overlay dentro de jogos em tela cheia exclusiva (limitação do sistema; em tela cheia sem borda funciona).
 
 ## 3. Requisitos funcionais
@@ -58,6 +59,7 @@ O projeto é de **uso pessoal e de portfólio** do autor.
 | RF-27 | O modo foco oculta automaticamente o widget quando outro aplicativo ocupa toda a tela e o restaura ao sair; o modo economia reduz o intervalo na bateria e mantém as leituras pausadas quando oculto. |
 | RF-28 | Em **Comportamento**, a fixação inteligente de posição pode encaixar o widget nos cantos e preservar sua posição relativa ao monitor quando a resolução ou os monitores mudam. |
 | RF-29 | Em **Sobre**, o usuário pode exportar manualmente perfis e preferências para um JSON versionado e importar um backup validado. A restauração atualiza o widget pelo `settings.json`, sem sincronização automática, telemetria ou alteração silenciosa da inicialização do Windows. |
+| RF-30 | A linha 2.0 separa regras portáveis de adaptadores de plataforma, preserva o host Windows e só habilita recursos Linux/macOS quando a capacidade e a permissão forem confirmadas. |
 
 ## 4. Requisitos não funcionais
 
@@ -336,6 +338,17 @@ Cada fase só termina quando todos os critérios de aceite forem atendidos.
 - Ações manuais em Sobre para salvar ou restaurar perfis, métricas, aparência e posição em JSON versionado.
 - Validar o backup integralmente antes de substituir a configuração e manter a inicialização do Windows como está.
 - Aceite: o widget se atualiza pelo `settings.json` já observado, sem sincronização automática, telemetria, timer ou processo novo.
+
+**Fase A (v2.0) — Arquitetura multiplataforma**
+- Documentar a separação entre núcleo, runtime e hosts, a configuração portátil e as capacidades por plataforma.
+- Registrar matriz de pendências e recomendações antes de adicionar Avalonia, projetos ou código de sensores Linux/macOS.
+- Aceite: [V2_MULTIPLATAFORMA.md](V2_MULTIPLATAFORMA.md) aprovado pelo usuário para iniciar a extração incremental do núcleo.
+
+**Fase H (v2.0) — Pacotes, CI e Release**
+- Criar pacotes autocontidos para Windows x64, Linux x64 e macOS Apple Silicon, sempre com checksum SHA-256.
+- Validar núcleo/runtime em CI nos três sistemas; manter os testes do host Windows somente no Windows.
+- Acionar a Release por tag, sem armazenar certificados ou segredos de assinatura no repositório.
+- Aceite: workflows e publicação documentados em [RELEASE_V2.md](RELEASE_V2.md), com validação manual e medições reais pendentes antes da distribuição pública.
 
 **Ideias futuras (fora do escopo atual)**
 - Mini gráfico (sparkline), disco e rede, perfis por monitor.

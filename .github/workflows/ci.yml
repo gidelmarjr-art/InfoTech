@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'codex/**', 'claude/**']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            buildTarget: InfoTech.sln
+            fullTests: true
+          - name: Ubuntu
+            os: ubuntu-latest
+            buildTarget: src/InfoTech.Desktop/InfoTech.Desktop.csproj
+            fullTests: false
+          - name: macOS
+            os: macos-latest
+            buildTarget: src/InfoTech.Desktop/InfoTech.Desktop.csproj
+            fullTests: false
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restaurar dependências
+        run: dotnet restore ${{ matrix.buildTarget }}
+      - name: Restaurar testes portáveis
+        run: dotnet restore tests/InfoTech.Portable.Tests/InfoTech.Portable.Tests.csproj
+      - name: Compilar Release
+        run: dotnet build ${{ matrix.buildTarget }} -c Release --no-restore
+      - name: Testar núcleo e runtime portáveis
+        run: dotnet test tests/InfoTech.Portable.Tests/InfoTech.Portable.Tests.csproj -c Release --no-restore
+      - name: Testar fluxos exclusivos do Windows
+        if: matrix.fullTests
+        run: dotnet test tests/InfoTech.Tests/InfoTech.Tests.csproj -c Release --no-restore
